@@ -1,28 +1,29 @@
 from fastapi import FastAPI, UploadFile, File, Depends
+from fastapi.middleware.cors import CORSMiddleware  # <-- Ajout important
 from sqlalchemy.orm import Session
 import shutil
 import os
-# ייבוא הרכיבים מהקבצים הקודמים שלך
+
 from script import extract_text_from_pdf, parse_transcript_with_ai, save_courses_to_db
 from database import engine, Base, SessionLocal
 from models import CourseDB
-from fastapi.middleware.cors import CORSMiddleware
 
-# יצירת הטבלאות אם הן לא קיימות
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Grade Manager API")
 
-# Configuration CORS pour autoriser React à communiquer avec l'API
+# --- CONFIGURATION CORS (Pour autoriser React) ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"], # Le port par défaut de Vite (React)
+    allow_origins=["http://localhost:5173"],  # Autorise votre site React
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# פונקציית עזר לקבלת חיבור למסד הנתונים (Dependency)
+
+# -----------------------------------------------
+
 def get_db():
     db = SessionLocal()
     try:
@@ -30,9 +31,12 @@ def get_db():
     finally:
         db.close()
 
+
 @app.post("/upload-transcript/")
 async def upload_transcript(file: UploadFile = File(...)):
     """מעלה קובץ PDF, מעבד אותו ושומר במסד הנתונים"""
+    print(f"📥 Réception du fichier : {file.filename}")  # <-- Ajout pour voir ce qu'il se passe
+
     temp_file_path = f"temp_{file.filename}"
     with open(temp_file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -42,10 +46,13 @@ async def upload_transcript(file: UploadFile = File(...)):
         if not extracted_text:
             return {"error": "לא ניתן לקרוא את ה-PDF"}
 
+        print("🧠 Envoi au LLM (Groq) pour analyse...")
         parsed_data = parse_transcript_with_ai(extracted_text)
+
         if not parsed_data:
             return {"error": "ה-AI לא הצליח לחלץ נתונים"}
 
+        print("💾 Sauvegarde dans la base de données...")
         save_courses_to_db(parsed_data)
 
         return {"message": "הנתונים נשמרו בהצלחה!", "count": len(parsed_data)}
@@ -53,11 +60,41 @@ async def upload_transcript(file: UploadFile = File(...)):
         if os.path.exists(temp_file_path):
             os.remove(temp_file_path)
 
+
 @app.get("/courses/")
 def get_all_courses(db: Session = Depends(get_db)):
-    """
-    שולף את כל הקורסים השמורים ב-Database ומחזיר אותם כרשימה
-    """
-    # שליפת כל השורות מטבלת הקורסים
     courses = db.query(CourseDB).all()
     return courses
+
+
+from pydantic import BaseModel
+
+from pydantic import BaseModel
+
+# On ajoute is_included dans le modèle de validation
+class CourseUpdate(BaseModel):
+    course_name: str
+    grade: str
+    credits: float
+    is_included: bool = True  # Par défaut à True
+
+@app.put("/courses/{course_id}")
+def update_course(course_id: int, course_data: CourseUpdate, db: Session = Depends(get_db)):
+    """Mise à jour d'un cours existant"""
+    course = db.query(CourseDB).filter(CourseDB.id == course_id).first()
+    if course:
+        course.course_name = course_data.course_name
+        course.grade = course_data.grade
+        course.credits = course_data.credits
+        course.is_included = course_data.is_included  # On sauvegarde l'état de la case
+        db.commit()
+    return {"message": "Cours mis à jour"}
+
+@app.delete("/courses/{course_id}")
+def delete_course(course_id: int, db: Session = Depends(get_db)):
+    """Suppression d'un cours"""
+    course = db.query(CourseDB).filter(CourseDB.id == course_id).first()
+    if course:
+        db.delete(course)
+        db.commit()
+    return {"message": "Cours supprimé"}
