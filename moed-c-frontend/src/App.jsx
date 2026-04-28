@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
+import Auth from './Auth'
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [courses, setCourses] = useState([])
   const [activeYear, setActiveYear] = useState("")
   const [isUploading, setIsUploading] = useState(false)
@@ -191,6 +193,10 @@ function App() {
 
   const years = Object.keys(groupedData).sort().reverse()
   const semesterLabels = { "Fall": "Semester A", "Spring": "Semester B", "Summer": "Semester Elul" }
+
+  if (!isAuthenticated) {
+    return <Auth onLogin={() => setIsAuthenticated(true)} />
+  }
 
   return (
     <div className="min-h-screen bg-moed-lavender p-4 font-sans text-left">
