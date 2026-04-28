@@ -15,7 +15,10 @@ app = FastAPI(title="Grade Manager API")
 # --- CONFIGURATION CORS (Pour autoriser React) ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Autorise votre site React
+    allow_origins=[
+        "http://localhost:5173",
+        "https://moed-c.vercel.app"  # <-- AJOUTEZ CETTE LIGNE (sans le / à la fin)
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
