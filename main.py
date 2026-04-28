@@ -2,16 +2,25 @@ from fastapi import FastAPI, UploadFile, File, Depends
 from sqlalchemy.orm import Session
 import shutil
 import os
-
 # ייבוא הרכיבים מהקבצים הקודמים שלך
 from script import extract_text_from_pdf, parse_transcript_with_ai, save_courses_to_db
 from database import engine, Base, SessionLocal
 from models import CourseDB
+from fastapi.middleware.cors import CORSMiddleware
 
 # יצירת הטבלאות אם הן לא קיימות
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Grade Manager API")
+
+# Configuration CORS pour autoriser React à communiquer avec l'API
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"], # Le port par défaut de Vite (React)
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # פונקציית עזר לקבלת חיבור למסד הנתונים (Dependency)
 def get_db():
