@@ -2,27 +2,27 @@ from fastapi import FastAPI, UploadFile, File, Depends
 from sqlalchemy.orm import Session
 import shutil
 import os
-# ייבוא הרכיבים מהקבצים הקודמים שלך
+from fastapi.middleware.cors import CORSMiddleware
+
+# ייבוא הרכיבים מהקבצים שלך
 from script import extract_text_from_pdf, parse_transcript_with_ai, save_courses_to_db
 from database import engine, Base, SessionLocal
 from models import CourseDB
-from fastapi.middleware.cors import CORSMiddleware
 
-# יצירת הטבלאות אם הן לא קיימות
+# יצירת הטבלאות ב-Supabase (זה יקרה אוטומטית כשהשרת יעלה)
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Grade Manager API")
 
-# Configuration CORS pour autoriser React à communiquer avec l'API
+# הגדרת CORS - מאפשר ל-React (Vite) לתקשר עם הפייתון
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"], # Le port par défaut de Vite (React)
+    allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# פונקציית עזר לקבלת חיבור למסד הנתונים (Dependency)
 def get_db():
     db = SessionLocal()
     try:
@@ -32,7 +32,6 @@ def get_db():
 
 @app.post("/upload-transcript/")
 async def upload_transcript(file: UploadFile = File(...)):
-    """מעלה קובץ PDF, מעבד אותו ושומר במסד הנתונים"""
     temp_file_path = f"temp_{file.filename}"
     with open(temp_file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -46,6 +45,7 @@ async def upload_transcript(file: UploadFile = File(...)):
         if not parsed_data:
             return {"error": "ה-AI לא הצליח לחלץ נתונים"}
 
+        # השמירה תתבצע בבסיס הנתונים שמוגדר ב-database.py
         save_courses_to_db(parsed_data)
 
         return {"message": "הנתונים נשמרו בהצלחה!", "count": len(parsed_data)}
@@ -55,9 +55,5 @@ async def upload_transcript(file: UploadFile = File(...)):
 
 @app.get("/courses/")
 def get_all_courses(db: Session = Depends(get_db)):
-    """
-    שולף את כל הקורסים השמורים ב-Database ומחזיר אותם כרשימה
-    """
-    # שליפת כל השורות מטבלת הקורסים
     courses = db.query(CourseDB).all()
     return courses
