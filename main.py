@@ -98,3 +98,28 @@ def delete_course(course_id: int, db: Session = Depends(get_db)):
         db.delete(course)
         db.commit()
     return {"message": "Cours supprimé"}
+
+# --- NOUVEAU : Modèle pour la création manuelle ---
+class CourseCreate(BaseModel):
+    course_name: str
+    grade: str
+    credits: float
+    semester: str
+    year: str
+    is_included: bool = True
+
+@app.post("/courses/")
+def create_course(course_data: CourseCreate, db: Session = Depends(get_db)):
+    """Création manuelle d'un nouveau cours"""
+    new_course = CourseDB(
+        course_name=course_data.course_name,
+        grade=course_data.grade,
+        credits=course_data.credits,
+        semester=course_data.semester,
+        year=course_data.year,
+        is_included=course_data.is_included
+    )
+    db.add(new_course)
+    db.commit()
+    db.refresh(new_course)
+    return {"message": "Cours ajouté avec succès", "id": new_course.id}
