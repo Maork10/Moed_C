@@ -90,38 +90,31 @@ def parse_transcript_with_ai(raw_text):
         return None
 
 
-def save_courses_to_db(courses_list):
-    # פתיחת חיבור (Session) לבסיס הנתונים
+def save_courses_to_db(courses_list, user_id: str):
+    # פתיחת חיבור לבסיס הנתונים
     db = SessionLocal()
 
     try:
-        # --- LA LIGNE MAGIQUE EST ICI ---
-        # On supprime tout le contenu de la table avant d'ajouter les nouveaux
-        db.query(CourseDB).delete()
-        # ---------------------------------
-
-        # מעבר על כל קורס שחזר מה-AI
         for course_data in courses_list:
-            # המרה של הנתונים מה-AI לשורה בבסיס הנתונים
             db_course = CourseDB(
+                user_id=user_id,  # 🌟 הצמדת ה-ID של המשתמש לקורס
                 course_name=course_data['course_name'],
-                grade=str(course_data['grade']),  # מוודאים שזה נשמר כטקסט
+                grade=str(course_data['grade']),
                 credits=float(course_data['credits']),
                 semester=course_data['semester'],
-                year=course_data['year']
+                year=course_data['year'],
+                is_included=True # ברירת מחדל לעמודה של חבר שלך
             )
-            # הוספת השורה "להמתנה"
             db.add(db_course)
 
-        # שמירה סופית (Commit) של כל השורות יחד
         db.commit()
-        print(f"\n✅ Base de données nettoyée et {len(courses_list)} nouveaux cours enregistrés !")
+        print(f"\n✅ {len(courses_list)} קורסים נשמרו עבור משתמש {user_id}")
 
     except Exception as e:
         print(f"❌ שגיאה בשמירת הנתונים: {e}")
-        db.rollback()  # במקרה של שגיאה, מבטלים את כל השינויים
+        db.rollback()
     finally:
-        db.close()  # תמיד חשוב לסגור את החיבור בסוף
+        db.close()
 
 if __name__ == "__main__":
     pdf_file_path = "GradesSheet.pdf"

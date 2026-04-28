@@ -1,13 +1,17 @@
-from fastapi import FastAPI, UploadFile, File, Depends
-from fastapi.middleware.cors import CORSMiddleware  # <-- Ajout important
+from fastapi import FastAPI, UploadFile, File, Depends, HTTPException
 from sqlalchemy.orm import Session
 import shutil
 import os
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
+# ייבוא הרכיבים שלנו
 from script import extract_text_from_pdf, parse_transcript_with_ai, save_courses_to_db
 from database import engine, Base, SessionLocal
 from models import CourseDB
+from auth import get_current_user  # 🌟 ייבוא השומר שיצרנו
 
+# יצירת הטבלאות (הפעם עם עמודת user_id)
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Grade Manager API")
@@ -15,14 +19,13 @@ app = FastAPI(title="Grade Manager API")
 # --- CONFIGURATION CORS (Pour autoriser React) ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Autorise votre site React
+    allow_origins=["http://localhost:5173","https://moed-c-frontend.vercel.app"],  # Autorise votre site React
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+
 )
 
-
-# -----------------------------------------------
 
 def get_db():
     db = SessionLocal()
@@ -33,11 +36,14 @@ def get_db():
 
 
 @app.post("/upload-transcript/")
-async def upload_transcript(file: UploadFile = File(...)):
+async def upload_transcript(
+        file: UploadFile = File(...),
+        user_id: str = Depends(get_current_user)  # 🔒 הנתיב נעול!
+):
     """מעלה קובץ PDF, מעבד אותו ושומר במסד הנתונים"""
-    print(f"📥 Réception du fichier : {file.filename}")  # <-- Ajout pour voir ce qu'il se passe
+    print(f"📥 Réception du fichier : {file.filename}")
 
-    temp_file_path = f"temp_{file.filename}"
+    temp_file_path = f"temp_{user_id}_{file.filename}"
     with open(temp_file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
@@ -53,7 +59,7 @@ async def upload_transcript(file: UploadFile = File(...)):
             return {"error": "ה-AI לא הצליח לחלץ נתונים"}
 
         print("💾 Sauvegarde dans la base de données...")
-        save_courses_to_db(parsed_data)
+        save_courses_to_db(parsed_data, user_id)
 
         return {"message": "הנתונים נשמרו בהצלחה!", "count": len(parsed_data)}
     finally:
@@ -62,44 +68,64 @@ async def upload_transcript(file: UploadFile = File(...)):
 
 
 @app.get("/courses/")
-def get_all_courses(db: Session = Depends(get_db)):
-    courses = db.query(CourseDB).all()
+def get_all_courses(
+        db: Session = Depends(get_db),
+        user_id: str = Depends(get_current_user)  # 🔒 הנתיב נעול!
+):
+    # שולפים רק קורסים ששייכים למשתמש המחובר
+    courses = db.query(CourseDB).filter(CourseDB.user_id == user_id).all()
     return courses
 
 
-from pydantic import BaseModel
+# ==========================================
+# פונקציות של ה-FRONTEND (עריכה, מחיקה, יצירה)
+# ==========================================
 
-from pydantic import BaseModel
-
-# On ajoute is_included dans le modèle de validation
 class CourseUpdate(BaseModel):
     course_name: str
     grade: str
     credits: float
-    is_included: bool = True  # Par défaut à True
+    is_included: bool = True
+
 
 @app.put("/courses/{course_id}")
-def update_course(course_id: int, course_data: CourseUpdate, db: Session = Depends(get_db)):
+def update_course(
+        course_id: int,
+        course_data: CourseUpdate,
+        db: Session = Depends(get_db),
+        user_id: str = Depends(get_current_user)  # 🔒 נעול!
+):
     """Mise à jour d'un cours existant"""
-    course = db.query(CourseDB).filter(CourseDB.id == course_id).first()
+    # חשוב: אנחנו מוודאים שהקורס גם קיים וגם שייך למשתמש שמבקש לערוך אותו!
+    course = db.query(CourseDB).filter(CourseDB.id == course_id, CourseDB.user_id == user_id).first()
     if course:
         course.course_name = course_data.course_name
         course.grade = course_data.grade
         course.credits = course_data.credits
-        course.is_included = course_data.is_included  # On sauvegarde l'état de la case
+        course.is_included = course_data.is_included
         db.commit()
-    return {"message": "Cours mis à jour"}
+        return {"message": "Cours mis à jour"}
+
+    raise HTTPException(status_code=404, detail="Course not found or unauthorized")
+
 
 @app.delete("/courses/{course_id}")
-def delete_course(course_id: int, db: Session = Depends(get_db)):
+def delete_course(
+        course_id: int,
+        db: Session = Depends(get_db),
+        user_id: str = Depends(get_current_user)  # 🔒 נעול!
+):
     """Suppression d'un cours"""
-    course = db.query(CourseDB).filter(CourseDB.id == course_id).first()
+    # מוודאים שהמשתמש מוחק רק קורס שלו
+    course = db.query(CourseDB).filter(CourseDB.id == course_id, CourseDB.user_id == user_id).first()
     if course:
         db.delete(course)
         db.commit()
-    return {"message": "Cours supprimé"}
+        return {"message": "Cours supprimé"}
 
-# --- NOUVEAU : Modèle pour la création manuelle ---
+    raise HTTPException(status_code=404, detail="Course not found or unauthorized")
+
+
 class CourseCreate(BaseModel):
     course_name: str
     grade: str
@@ -108,10 +134,16 @@ class CourseCreate(BaseModel):
     year: str
     is_included: bool = True
 
+
 @app.post("/courses/")
-def create_course(course_data: CourseCreate, db: Session = Depends(get_db)):
+def create_course(
+        course_data: CourseCreate,
+        db: Session = Depends(get_db),
+        user_id: str = Depends(get_current_user)  # 🔒 נעול!
+):
     """Création manuelle d'un nouveau cours"""
     new_course = CourseDB(
+        user_id=user_id,  # 🌟 שומרים את מי שיצר את הקורס הידני
         course_name=course_data.course_name,
         grade=course_data.grade,
         credits=course_data.credits,
