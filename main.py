@@ -1,30 +1,65 @@
-from fastapi import FastAPI, UploadFile, File, Depends, HTTPException
-from sqlalchemy.orm import Session
-import shutil
 import os
+import jwt
+from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, ForeignKey
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session
+from typing import List, Optional
+import pdfplumber
+import io
+import re
 
-# ייבוא הרכיבים שלנו
-from script import extract_text_from_pdf, parse_transcript_with_ai, save_courses_to_db
-from database import engine, Base, SessionLocal
-from models import CourseDB
-from auth import get_current_user  # 🌟 ייבוא השומר שיצרנו
+# הגדרות סביבה
+DATABASE_URL = os.getenv("DATABASE_URL")
+JWT_SECRET = os.getenv("JWT_SECRET")  # המפתח מ-Supabase
+ALGORITHM = "HS256"
 
-# יצירת הטבלאות (הפעם עם עמודת user_id)
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL environment variable is not set")
+
+engine = create_engine(DATABASE_URL)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+
+# מודל בסיס הנתונים
+class Course(Base):
+    __tablename__ = "courses"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, index=True)  # עמודת המשתמש
+    course_name = Column(String)
+    grade = Column(String)
+    credits = Column(Float)
+    semester = Column(String)
+    year = Column(String)
+    is_included = Column(Boolean, default=True)
+
+
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Grade Manager API")
+app = FastAPI()
 
-# --- CONFIGURATION CORS (Pour autoriser React) ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173","https://moed-c-frontend.vercel.app"],  # Autorise votre site React
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-
 )
+
+
+# פונקציה לחילוץ ה-user_id מהטוקן
+def get_user_id(authorization: Optional[str] = Header(None)):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Missing Token")
+    try:
+        token = authorization.split(" ")[1]
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[ALGORITHM], options={"verify_aud": False})
+        return payload.get("sub")  # 'sub' זה ה-UID של Supabase
+    except Exception as e:
+        print(f"JWT Error: {e}")
+        raise HTTPException(status_code=401, detail="Invalid Token")
 
 
 def get_db():
@@ -35,123 +70,74 @@ def get_db():
         db.close()
 
 
-@app.post("/upload-transcript/")
-async def upload_transcript(
-        file: UploadFile = File(...),
-        user_id: str = Depends(get_current_user)  # 🔒 הנתיב נעול!
-):
-    """מעלה קובץ PDF, מעבד אותו ושומר במסד הנתונים"""
-    print(f"📥 Réception du fichier : {file.filename}")
-
-    temp_file_path = f"temp_{user_id}_{file.filename}"
-    with open(temp_file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    try:
-        extracted_text = extract_text_from_pdf(temp_file_path)
-        if not extracted_text:
-            return {"error": "לא ניתן לקרוא את ה-PDF"}
-
-        print("🧠 Envoi au LLM (Groq) pour analyse...")
-        parsed_data = parse_transcript_with_ai(extracted_text)
-
-        if not parsed_data:
-            return {"error": "ה-AI לא הצליח לחלץ נתונים"}
-
-        print("💾 Sauvegarde dans la base de données...")
-        save_courses_to_db(parsed_data, user_id)
-
-        return {"message": "הנתונים נשמרו בהצלחה!", "count": len(parsed_data)}
-    finally:
-        if os.path.exists(temp_file_path):
-            os.remove(temp_file_path)
-
-
 @app.get("/courses/")
-def get_all_courses(
-        db: Session = Depends(get_db),
-        user_id: str = Depends(get_current_user)  # 🔒 הנתיב נעול!
-):
-    # שולפים רק קורסים ששייכים למשתמש המחובר
-    courses = db.query(CourseDB).filter(CourseDB.user_id == user_id).all()
-    return courses
-
-
-# ==========================================
-# פונקציות של ה-FRONTEND (עריכה, מחיקה, יצירה)
-# ==========================================
-
-class CourseUpdate(BaseModel):
-    course_name: str
-    grade: str
-    credits: float
-    is_included: bool = True
-
-
-@app.put("/courses/{course_id}")
-def update_course(
-        course_id: int,
-        course_data: CourseUpdate,
-        db: Session = Depends(get_db),
-        user_id: str = Depends(get_current_user)  # 🔒 נעול!
-):
-    """Mise à jour d'un cours existant"""
-    # חשוב: אנחנו מוודאים שהקורס גם קיים וגם שייך למשתמש שמבקש לערוך אותו!
-    course = db.query(CourseDB).filter(CourseDB.id == course_id, CourseDB.user_id == user_id).first()
-    if course:
-        course.course_name = course_data.course_name
-        course.grade = course_data.grade
-        course.credits = course_data.credits
-        course.is_included = course_data.is_included
-        db.commit()
-        return {"message": "Cours mis à jour"}
-
-    raise HTTPException(status_code=404, detail="Course not found or unauthorized")
-
-
-@app.delete("/courses/{course_id}")
-def delete_course(
-        course_id: int,
-        db: Session = Depends(get_db),
-        user_id: str = Depends(get_current_user)  # 🔒 נעול!
-):
-    """Suppression d'un cours"""
-    # מוודאים שהמשתמש מוחק רק קורס שלו
-    course = db.query(CourseDB).filter(CourseDB.id == course_id, CourseDB.user_id == user_id).first()
-    if course:
-        db.delete(course)
-        db.commit()
-        return {"message": "Cours supprimé"}
-
-    raise HTTPException(status_code=404, detail="Course not found or unauthorized")
-
-
-class CourseCreate(BaseModel):
-    course_name: str
-    grade: str
-    credits: float
-    semester: str
-    year: str
-    is_included: bool = True
+def get_courses(db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    return db.query(Course).filter(Course.user_id == user_id).all()
 
 
 @app.post("/courses/")
-def create_course(
-        course_data: CourseCreate,
-        db: Session = Depends(get_db),
-        user_id: str = Depends(get_current_user)  # 🔒 נעול!
-):
-    """Création manuelle d'un nouveau cours"""
-    new_course = CourseDB(
-        user_id=user_id,  # 🌟 שומרים את מי שיצר את הקורס הידני
-        course_name=course_data.course_name,
-        grade=course_data.grade,
-        credits=course_data.credits,
-        semester=course_data.semester,
-        year=course_data.year,
-        is_included=course_data.is_included
+def add_course(course_data: dict, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    new_course = Course(
+        user_id=user_id,
+        course_name=course_data.get("course_name"),
+        grade=str(course_data.get("grade")),
+        credits=float(course_data.get("credits") or 0),
+        semester=course_data.get("semester"),
+        year=course_data.get("year"),
+        is_included=course_data.get("is_included", True)
     )
     db.add(new_course)
     db.commit()
     db.refresh(new_course)
-    return {"message": "Cours ajouté avec succès", "id": new_course.id}
+    return new_course
+
+
+@app.delete("/courses/{course_id}")
+def delete_course(course_id: int, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Not found")
+    db.delete(course)
+    db.commit()
+    return {"status": "deleted"}
+
+
+@app.put("/courses/{course_id}")
+def update_course(course_id: int, update_data: dict, db: Session = Depends(get_db),
+                  user_id: str = Depends(get_user_id)):
+    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Not found")
+    for key, value in update_data.items():
+        setattr(course, key, value)
+    db.commit()
+    return course
+
+
+@app.post("/upload-transcript/")
+async def upload_transcript(file: UploadFile = File(...), db: Session = Depends(get_db),
+                            user_id: str = Depends(get_user_id)):
+    content = await file.read()
+    courses_found = []
+
+    with pdfplumber.open(io.BytesIO(content)) as pdf:
+        for page in pdf.pages:
+            text = page.extract_text()
+            # לוגיקת החילוץ שלך (דוגמה בסיסית)
+            lines = text.split('\n')
+            for line in lines:
+                match = re.search(r'(\d{5,})\s+(.*?)\s+(\d+\.?\d*)\s+(\d+)', line)
+                if match:
+                    courses_found.append({
+                        "user_id": user_id,
+                        "course_name": match.group(2).strip(),
+                        "grade": match.group(4),
+                        "credits": float(match.group(3)),
+                        "semester": "Fall",  # ברירת מחדל
+                        "year": "2024-2025"
+                    })
+
+    for c in courses_found:
+        db.add(Course(**c))
+    db.commit()
+    return {"message": f"Added {len(courses_found)} courses"}

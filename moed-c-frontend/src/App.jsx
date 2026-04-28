@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Auth from './Auth'
+import { supabase } from './supabaseClient' // <--- ייבוא הלקוח של Supabase
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -10,27 +11,75 @@ function App() {
   const [editingCourseId, setEditingCourseId] = useState(null)
   const [editForm, setEditForm] = useState({ course_name: '', grade: '', credits: 0, semester: '', year: '' })
 
-  // --- NOUVEAU STATE POUR L'AJOUT MANUEL ---
   const [isAddingNew, setIsAddingNew] = useState(false)
 
-  const fetchCourses = () => {
-    fetch('https://moed-c.onrender.com/courses/')
-      .then(res => res.json())
-      .then(data => {
-        setCourses(data)
-        if (data.length > 0 && !activeYear) {
-          const years = [...new Set(data.map(c => c.year))].sort().reverse()
-          setActiveYear(years[0])
-        }
-      })
-      .catch(err => console.error("API Error:", err))
+  // --- פונקציית עזר להבאת Headers מאובטחים ---
+const getAuthHeaders = async (isJson = true) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    console.log("My current token is:", session?.access_token) // <--- שורת בדיקה
+    const headers = {
+      'Authorization': `Bearer ${session?.access_token}`
+    }
+    if (isJson) headers['Content-Type'] = 'application/json'
+    return headers
   }
 
-  useEffect(() => {
-    fetchCourses()
-  }, [])
 
-  // --- LOGIQUE DE CALCUL ---
+ const fetchCourses = async () => {
+    try {
+      const headers = await getAuthHeaders()
+      const res = await fetch('https://moed-c.onrender.com/courses/', { headers })
+
+      if (res.status === 401) {
+        setIsAuthenticated(false)
+        return
+      }
+
+      // אם השרת מחזיר שגיאה 500, לא ננסה להפוך אותה לרשימה
+      if (!res.ok) {
+        console.error("Server returned an error:", res.status)
+        setCourses([]) // שומרים על רשימה ריקה כדי שהאתר לא יקרוס
+        return
+      }
+
+      const data = await res.json()
+
+      // בודקים שבאמת קיבלנו רשימה (Array)
+      if (Array.isArray(data)) {
+        setCourses(data)
+        // ... שאר הלוגיקה של שנים וסמסטרים ...
+      } else {
+        setCourses([])
+      }
+    } catch (err) {
+      console.error("API Error:", err)
+      setCourses([])
+    }
+  }
+
+
+  useEffect(() => {
+    // בודקים סשן רק פעם אחת בטעינת האפליקציה
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session) {
+        setIsAuthenticated(true)
+        fetchCourses()
+      }
+    }
+
+    checkSession()
+
+    // מאזינים לשינויים במצב ההתחברות (למשל אם המשתמש התנתק)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(!!session)
+      if (session) fetchCourses()
+    })
+
+    return () => subscription.unsubscribe()
+  }, []) // <--- חשוב מאוד: מערך ריק מבטיח שזה ירוץ רק פעם אחת!
+
+  // --- לוגיקת חישובים (ללא שינוי) ---
   const validCourses = courses.filter(c => {
     if (c.is_included === false) return false
     const g = String(c.grade).trim()
@@ -61,7 +110,7 @@ function App() {
     return (totalPoints / creditsForGPA).toFixed(2)
   }
 
-  // --- ACTIONS D'UPLOAD ---
+  // --- העלאת קובץ PDF מאובטחת ---
   const handleFileUpload = async (event) => {
     const file = event.target.files[0]
     if (!file) return
@@ -70,16 +119,21 @@ function App() {
 
     setIsUploading(true)
     try {
+      const headers = await getAuthHeaders(false) // false כי זה FormData
       const response = await fetch('https://moed-c.onrender.com/upload-transcript/', {
         method: 'POST',
+        headers: headers,
         body: formData,
       })
       if (response.ok) fetchCourses()
-    } catch (error) { console.error("Upload failed:", error) }
-    finally { setIsUploading(false) }
+    } catch (error) {
+      console.error("Upload failed:", error)
+    } finally {
+      setIsUploading(false)
+    }
   }
 
-  // --- ACTIONS D'ÉDITION ---
+  // --- עריכה ושמירה מאובטחת ---
   const startEditing = (course) => {
     setIsAddingNew(false)
     setEditingCourseId(course.id)
@@ -92,16 +146,13 @@ function App() {
 
   const saveEdit = async (courseId) => {
     const courseToUpdate = courses.find(c => c.id === courseId)
-    const updatedCourses = courses.map(c =>
-      c.id === courseId ? { ...c, ...editForm, credits: parseFloat(editForm.credits) || 0 } : c
-    )
-    setCourses(updatedCourses)
     setEditingCourseId(null)
 
     try {
+      const headers = await getAuthHeaders()
       await fetch(`https://moed-c.onrender.com/courses/${courseId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify({
           course_name: editForm.course_name,
           grade: editForm.grade,
@@ -109,33 +160,40 @@ function App() {
           is_included: courseToUpdate.is_included !== false
         })
       })
+      fetchCourses()
     } catch (err) { console.error("Erreur de sauvegarde", err) }
   }
 
+  // --- מחיקה מאובטחת ---
   const deleteCourse = async (courseId) => {
-    setCourses(courses.filter(c => c.id !== courseId))
-    setEditingCourseId(null)
     try {
-      await fetch(`https://moed-c.onrender.com/courses/${courseId}`, { method: 'DELETE' })
+      const headers = await getAuthHeaders()
+      await fetch(`https://moed-c.onrender.com/courses/${courseId}`, {
+        method: 'DELETE',
+        headers: headers
+      })
+      fetchCourses()
     } catch (err) { console.error("Erreur de suppression", err) }
   }
 
+  // --- שינוי מצב "כלול בממוצע" ---
   const toggleCourseInclusion = async (course, e) => {
     e.stopPropagation()
     const newStatus = course.is_included === false ? true : false
-    setCourses(courses.map(c => c.id === course.id ? { ...c, is_included: newStatus } : c))
     try {
+      const headers = await getAuthHeaders()
       await fetch(`https://moed-c.onrender.com/courses/${course.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify({
           course_name: course.course_name, grade: course.grade, credits: course.credits, is_included: newStatus
         })
       })
+      fetchCourses()
     } catch (err) { console.error("Erreur toggle", err) }
   }
 
-  // --- NOUVELLES ACTIONS : AJOUT MANUEL ---
+  // --- הוספה ידנית מאובטחת ---
   const startAddingNew = () => {
     setEditingCourseId(null)
     setIsAddingNew(true)
@@ -143,19 +201,19 @@ function App() {
       course_name: '',
       grade: '',
       credits: 0,
-      semester: 'Fall', // Semestre par défaut
+      semester: 'Fall',
       year: activeYear || '2025-2026'
     })
   }
 
   const saveNewCourse = async () => {
-    if (!editForm.course_name || !editForm.grade) return // Sécurité basique
+    if (!editForm.course_name || !editForm.grade) return
 
-    // Sauvegarde en base de données
     try {
+      const headers = await getAuthHeaders()
       const response = await fetch('https://moed-c.onrender.com/courses/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify({
           course_name: editForm.course_name,
           grade: editForm.grade,
@@ -166,22 +224,18 @@ function App() {
         })
       })
       if (response.ok) {
-        fetchCourses() // Rafraîchit la liste pour récupérer le nouvel ID
+        fetchCourses()
         setIsAddingNew(false)
-        setActiveYear(editForm.year) // Bascule automatiquement sur l'année du nouveau cours
+        setActiveYear(editForm.year)
       }
     } catch (err) { console.error("Erreur d'ajout", err) }
   }
 
-  // --- REGROUPEMENT ---
+  // --- סינון נתונים לתצוגה ---
   const allDisplayableCourses = courses.filter(c => {
     const g = String(c.grade).trim()
     return g !== "0" && g !== "0.0" && g !== "None" && g !== ""
   })
-
-  
-// Forcer le déploiement
-
 
   const groupedData = allDisplayableCourses.reduce((acc, course) => {
     const { year, semester } = course
@@ -194,6 +248,7 @@ function App() {
   const years = Object.keys(groupedData).sort().reverse()
   const semesterLabels = { "Fall": "Semester A", "Spring": "Semester B", "Summer": "Semester Elul" }
 
+  // --- מסך התחברות ---
   if (!isAuthenticated) {
     return <Auth onLogin={() => setIsAuthenticated(true)} />
   }
@@ -204,7 +259,15 @@ function App() {
 
         {/* DASHBOARD HEADER */}
         <div className="bg-moed-indigo text-white rounded-3xl p-6 shadow-xl mb-6">
-          <h1 className="text-2xl font-bold mb-6">Academic Manager</h1>
+          <div className="flex justify-between items-start mb-6">
+            <h1 className="text-2xl font-bold">Academic Manager</h1>
+            <button
+              onClick={() => { supabase.auth.signOut(); setIsAuthenticated(false); }}
+              className="text-[10px] bg-white/20 px-3 py-1 rounded-lg hover:bg-white/30 transition"
+            >
+              Sign Out
+            </button>
+          </div>
           <div className="grid grid-cols-3 gap-4 text-center">
             <div className="border-r border-white/10">
               <p className="text-[10px] uppercase opacity-60">Courses</p>
@@ -248,18 +311,16 @@ function App() {
         {isAddingNew && (
           <div className="bg-white rounded-2xl p-5 shadow-lg border-2 border-moed-green transform scale-[1.02] transition-transform mb-8">
             <h3 className="text-moed-green font-black mb-4">Create New Course</h3>
-
             <div className="mb-4">
               <label className="text-[10px] uppercase text-gray-400 font-bold ml-1">Course Name</label>
               <input type="text" placeholder="e.g. Advanced AI" className="w-full mt-1 p-3 bg-gray-50 rounded-xl border border-gray-100 font-bold text-gray-800"
                 value={editForm.course_name} onChange={(e) => handleFormChange(e, 'course_name')}
               />
             </div>
-
             <div className="flex gap-3 mb-4">
               <div className="flex-1">
                 <label className="text-[10px] uppercase text-gray-400 font-bold ml-1">Grade / Pass</label>
-                <input type="text" placeholder="100 or PASS" className="w-full mt-1 p-3 bg-gray-50 rounded-xl border border-gray-100 font-bold text-center"
+                <input type="text" placeholder="100" className="w-full mt-1 p-3 bg-gray-50 rounded-xl border border-gray-100 font-bold text-center"
                   value={editForm.grade} onChange={(e) => handleFormChange(e, 'grade')}
                 />
               </div>
@@ -270,7 +331,6 @@ function App() {
                 />
               </div>
             </div>
-
             <div className="flex gap-3 mb-6">
               <div className="flex-1">
                 <label className="text-[10px] uppercase text-gray-400 font-bold ml-1">Semester</label>
@@ -288,7 +348,6 @@ function App() {
                 />
               </div>
             </div>
-
             <div className="flex justify-between gap-2 border-t pt-4">
               <button onClick={() => setIsAddingNew(false)} className="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold hover:bg-gray-200 transition">Cancel</button>
               <button onClick={saveNewCourse} className="flex-[2] py-3 rounded-xl bg-moed-green text-white font-bold hover:bg-emerald-600 transition shadow-md shadow-green-500/20">Add Course</button>
@@ -296,19 +355,16 @@ function App() {
           </div>
         )}
 
-        {/* LISTE DES COURS PAR SEMESTRE */}
+        {/* LISTE DES COURS */}
         {activeYear && groupedData[activeYear] && Object.entries(groupedData[activeYear]).map(([sem, semesterCourses]) => (
           <div key={sem} className="mb-10">
             <h3 className="text-lg font-black text-moed-indigo uppercase mb-4 px-2">{semesterLabels[sem] || sem}</h3>
-
             <div className="space-y-3">
               {semesterCourses.map((course) => {
                 const isActive = course.is_included !== false
-
                 return (
                   <div key={course.id}>
                     {editingCourseId === course.id ? (
-                      /* VUE ÉDITION */
                       <div className="bg-white rounded-2xl p-5 shadow-lg border-2 border-moed-indigo/10 transform scale-[1.02] transition-transform">
                         <div className="mb-4">
                           <label className="text-[10px] uppercase text-gray-400 font-bold ml-1">Course Name</label>
@@ -337,8 +393,6 @@ function App() {
                         </div>
                       </div>
                     ) : (
-
-                      /* VUE NORMALE AVEC LA CHECKBOX */
                       <div
                         onClick={() => startEditing(course)}
                         className={`bg-white rounded-2xl p-4 flex justify-between items-center cursor-pointer border border-transparent transition shadow-sm hover:shadow-md ${!isActive ? 'opacity-50 grayscale' : ''}`}
@@ -347,13 +401,10 @@ function App() {
                           <p className={`font-bold text-sm pr-4 ${!isActive ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{course.course_name}</p>
                           <p className="text-[10px] text-gray-400 italic mt-1">{course.credits} Credits</p>
                         </div>
-
                         <div className="flex items-center gap-4">
                           <p className={`font-black text-lg ${!isActive ? 'text-gray-400' : (parseFloat(course.grade) < 60 ? 'text-red-500' : 'text-moed-indigo')}`}>
                             {course.grade === 'B' ? 'PASS' : course.grade}
                           </p>
-
-                          {/* LE BOUTON CHECKBOX */}
                           <div
                             onClick={(e) => toggleCourseInclusion(course, e)}
                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors border-2 ${isActive ? 'bg-moed-green border-moed-green text-white' : 'bg-gray-50 border-gray-200 text-transparent'}`}
@@ -372,10 +423,9 @@ function App() {
           </div>
         ))}
 
-        {/* BOUTON FLOTTANT D'UPLOAD PDF */}
+        {/* FLOATING UPLOAD BUTTON */}
         <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none">
           <label className={`pointer-events-auto w-16 h-16 rounded-full flex items-center justify-center text-white text-4xl font-light shadow-2xl cursor-pointer transition ${isUploading ? 'bg-gray-400' : 'bg-moed-green hover:scale-110'}`} title="Upload Transcript PDF">
-            {/* Le mb-1 remonte subtilement le "+" pour le centrer visuellement */}
             <span className="mb-1">{isUploading ? '...' : '+'}</span>
             <input type="file" className="hidden" accept=".pdf" onChange={handleFileUpload} disabled={isUploading} />
           </label>

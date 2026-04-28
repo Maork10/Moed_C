@@ -4,12 +4,16 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d294567b-b4df-446c-82d8-f187aee5f856" name="Changes" comment="feat: secure API with Supabase JWT authentication">
-      <change beforePath="$PROJECT_DIR$/.idea/Moed_C.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Moed_C.iml" afterDir="false" />
+    <list default="true" id="d294567b-b4df-446c-82d8-f187aee5f856" name="Changes" comment="xa">
+      <change afterPath="$PROJECT_DIR$/moed-c-frontend/src/supabaseClient.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/dataSources.local.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources.local.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e8d94a8e-a0b0-4680-9767-744c4d33b854.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/moed-c-frontend/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/moed-c-frontend/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/moed-c-frontend/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/moed-c-frontend/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/moed-c-frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/moed-c-frontend/src/App.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/moed-c-frontend/src/Auth.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/moed-c-frontend/src/Auth.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -33,12 +37,12 @@
     &quot;assignee&quot;: &quot;Maork10&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings">{
-  &quot;selectedUrlAndAccountId&quot;: {
-    &quot;url&quot;: &quot;https://github.com/Maork10/Moed_C.git&quot;,
-    &quot;accountId&quot;: &quot;5e2177e2-6787-40cb-a239-6b2cbc7bf2a4&quot;
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/Maork10/Moed_C.git",
+    "accountId": "0bf8d948-14e4-4f47-b619-36f2c5125b22"
   }
-}</component>
+}]]></component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 4
 }</component>
@@ -136,7 +140,8 @@
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-python-sdk-b63d5a1f7c97-b61e75351b1f-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-261.22158.340" />
+        <option value="bundled-js-predefined-d6986cc7102b-c7e53b3be11b-JavaScript-PY-253.28294.336" />
+        <option value="bundled-python-sdk-0978a7220b69-9867c7d4c0a4-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.28294.336" />
       </set>
     </attachedChunks>
   </component>
@@ -150,11 +155,25 @@
       <workItem from="1777307125450" duration="6380000" />
       <workItem from="1777313774779" duration="3643000" />
       <workItem from="1777362043733" duration="1974000" />
+      <workItem from="1777409073994" duration="3292000" />
     </task>
+    <task id="LOCAL-00001" summary="xa">
+      <option name="closed" value="true" />
+      <created>1777406530831</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1777406530831</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="xa" />
+    <option name="LAST_COMMIT_MESSAGE" value="xa" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Moed_C$script.coverage" NAME="script Coverage Results" MODIFIED="1777360777374" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />

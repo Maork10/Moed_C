@@ -1,17 +1,40 @@
 import { useState } from 'react'
+import { supabase } from './supabaseClient' // הייבוא של מנהל ההתחברות שלנו
 
 export default function Auth({ onLogin }) {
   const [isLogin, setIsLogin] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false) // נוסיף משתנה כדי למנוע לחיצות כפולות
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    // Pour l'instant, c'est une simulation visuelle !
-    // Plus tard, nous connecterons ceci à votre base de données.
-    if (email && password) {
-      onLogin()
+    setLoading(true)
+
+    if (isLogin) {
+      // ניסיון התחברות
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password,
+      })
+
+      if (error) alert("שגיאת התחברות: " + error.message)
+      else onLogin() // התחברות הצליחה! מודיעים ל-App.jsx
+
+    } else {
+      // ניסיון הרשמה
+      const { data, error } = await supabase.auth.signUp({
+        email: email,
+        password: password,
+      })
+
+      if (error) alert("שגיאת הרשמה: " + error.message)
+      else {
+        alert("החשבון נוצר בהצלחה! כעת תוכל/י להתחבר.")
+        setIsLogin(true) // מעביר אותם אוטומטית למסך ההתחברות
+      }
     }
+    setLoading(false)
   }
 
   return (
@@ -58,9 +81,10 @@ export default function Auth({ onLogin }) {
           {/* BOUTON D'ACTION PRINCIPAL */}
           <button
              type="submit"
-             className="w-full py-4 rounded-xl bg-moed-indigo text-white font-black text-lg hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30 mt-6"
+             disabled={loading}
+             className="w-full py-4 rounded-xl bg-moed-indigo text-white font-black text-lg hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30 mt-6 disabled:bg-gray-400"
           >
-            {isLogin ? "Sign In" : "Create Account"}
+            {loading ? "Loading..." : (isLogin ? "Sign In" : "Create Account")}
           </button>
         </form>
 
