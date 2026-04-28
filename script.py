@@ -36,42 +36,43 @@ def parse_transcript_with_ai(raw_text):
 
     # Le Prompt mis à jour avec tes règles strictes
     prompt = f"""
-        You are an expert data extractor parsing an academic transcript in English. 
+            You are an expert data extractor parsing an academic transcript in English. 
 
-        CRITICAL RULES FOR EXTRACTION:
+            CRITICAL RULES FOR EXTRACTION:
 
-        1. EXCLUSION RULES (CRITICAL): 
-           - If the "Credits" for a course are exactly 0 or 0.00, YOU MUST IGNORE THIS COURSE COMPLETELY. Do not include it in the final JSON. 
-           - If the "Grade" column is completely EMPTY, BLANK, or MISSING for a course, YOU MUST IGNORE THIS COURSE COMPLETELY. Do not include it in the final JSON.
+            1. EXCLUSION RULES (CRITICAL): 
+               - If the "Credits" for a course are exactly 0 or 0.00, YOU MUST IGNORE THIS COURSE COMPLETELY. Do not include it in the final JSON. 
+               - If the "Grade" column is completely EMPTY, BLANK, or MISSING for a course, YOU MUST IGNORE THIS COURSE COMPLETELY. Do not include it in the final JSON.
 
-        2. GRADE RULE ("B" mapping): 
-           If the "Grade" is a word like "Credit", "Exempt", or "Pass", you MUST output the uppercase string "B" for the grade. (Apply this ONLY if the word is present. If it's blank, refer to the exclusion rule above).
+            2. GRADE RULES (CRITICAL - FIX FOR FAILING GRADES): 
+               - If the "Grade" is a word like "Credit", "Exempt", or "Pass", output the uppercase string "B".
+               - IF THE GRADE CONTAINS A NUMBER FOLLOWED BY A LETTER (e.g., "45f" or "45F"), EXTRACT ONLY THE NUMERIC VALUE (e.g., return 45). DO NOT output "B" for failing grades.
 
-        3. COLUMNS TO EXTRACT:
-           - "Semester" (e.g., Summer, Fall, Spring) -> map to "semester".
-           - "Course Name" (The exact name of the course. Ignore the course number) -> map to "course_name".
-           - "Credits" (The academic coefficient) -> map to "credits".
-           - "Grade" (The numerical grade or "B") -> map to "grade".
+            3. COLUMNS TO EXTRACT:
+               - "Semester" (e.g., Summer, Fall, Spring) -> map to "semester".
+               - "Course Name" (The exact name of the course. Ignore the course number) -> map to "course_name".
+               - "Credits" (The academic coefficient) -> map to "credits".
+               - "Grade" (The numerical grade or "B") -> map to "grade".
 
-           STRICTLY IGNORE the "Weekly Hours" and "Course Number" columns.
+               STRICTLY IGNORE the "Weekly Hours" and "Course Number" columns.
 
-        4. RELIGION COURSES: 
-           Strictly skip any course named "Judaic Studies" or located in a table under the "Judaic Studies" section.
+            4. RELIGION COURSES: 
+               Strictly skip any course named "Judaic Studies" or located in a table under the "Judaic Studies" section.
 
-        5. ACADEMIC YEAR:
-           Identify the "Academic year:" (e.g., "2024-2025" or "2025-2026") printed above each table. Assign this year to the "year" key for every course in that table.
+            5. ACADEMIC YEAR:
+               Identify the "Academic year:" (e.g., "2024-2025" or "2025-2026") printed above each table. Assign this year to the "year" key for every course in that table.
 
-        Return a valid JSON object with a single key 'courses' containing an array of objects.
-        Each object must have exactly these keys:
-        - "course_name" (string)
-        - "grade" (number or the string "B")
-        - "credits" (number, MUST BE GREATER THAN 0)
-        - "semester" (string)
-        - "year" (string)
+            Return a valid JSON object with a single key 'courses' containing an array of objects.
+            Each object must have exactly these keys:
+            - "course_name" (string)
+            - "grade" (number or the string "B")
+            - "credits" (number, MUST BE GREATER THAN 0)
+            - "semester" (string)
+            - "year" (string)
 
-        Transcript text:
-        {raw_text}
-        """
+            Transcript text:
+            {raw_text}
+            """
 
     try:
         response = client.chat.completions.create(
@@ -94,6 +95,11 @@ def save_courses_to_db(courses_list):
     db = SessionLocal()
 
     try:
+        # --- LA LIGNE MAGIQUE EST ICI ---
+        # On supprime tout le contenu de la table avant d'ajouter les nouveaux
+        db.query(CourseDB).delete()
+        # ---------------------------------
+
         # מעבר על כל קורס שחזר מה-AI
         for course_data in courses_list:
             # המרה של הנתונים מה-AI לשורה בבסיס הנתונים
@@ -109,14 +115,13 @@ def save_courses_to_db(courses_list):
 
         # שמירה סופית (Commit) של כל השורות יחד
         db.commit()
-        print(f"\n✅ {len(courses_list)} קורסים נשמרו בהצלחה בבסיס הנתונים!")
+        print(f"\n✅ Base de données nettoyée et {len(courses_list)} nouveaux cours enregistrés !")
 
     except Exception as e:
         print(f"❌ שגיאה בשמירת הנתונים: {e}")
         db.rollback()  # במקרה של שגיאה, מבטלים את כל השינויים
     finally:
         db.close()  # תמיד חשוב לסגור את החיבור בסוף
-
 
 if __name__ == "__main__":
     pdf_file_path = "GradesSheet.pdf"
