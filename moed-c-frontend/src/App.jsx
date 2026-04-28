@@ -177,6 +177,10 @@ function App() {
     return g !== "0" && g !== "0.0" && g !== "None" && g !== ""
   })
 
+  
+// Forcer le déploiement
+
+
   const groupedData = allDisplayableCourses.reduce((acc, course) => {
     const { year, semester } = course
     if (!acc[year]) acc[year] = {}
