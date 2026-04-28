@@ -4,10 +4,8 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d294567b-b4df-446c-82d8-f187aee5f856" name="Changes" comment="xa">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    <list default="true" id="d294567b-b4df-446c-82d8-f187aee5f856" name="Changes" comment="chaning from h256 to es256">
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -149,7 +147,7 @@
       <workItem from="1777307125450" duration="6380000" />
       <workItem from="1777313774779" duration="3643000" />
       <workItem from="1777362043733" duration="1974000" />
-      <workItem from="1777409073994" duration="4519000" />
+      <workItem from="1777409073994" duration="4736000" />
     </task>
     <task id="LOCAL-00001" summary="xa">
       <option name="closed" value="true" />
@@ -159,7 +157,15 @@
       <option name="project" value="LOCAL" />
       <updated>1777406530831</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="chaning from h256 to es256">
+      <option name="closed" value="true" />
+      <created>1777413959780</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1777413959780</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -167,7 +173,8 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="xa" />
-    <option name="LAST_COMMIT_MESSAGE" value="xa" />
+    <MESSAGE value="chaning from h256 to es256" />
+    <option name="LAST_COMMIT_MESSAGE" value="chaning from h256 to es256" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Moed_C$script.coverage" NAME="script Coverage Results" MODIFIED="1777360777374" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />

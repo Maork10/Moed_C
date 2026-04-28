@@ -1,22 +1,27 @@
 import os
 import jwt
+from jwt import PyJWKClient
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, ForeignKey
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
-from typing import List, Optional
+from typing import Optional
 import pdfplumber
 import io
 import re
 
 # הגדרות סביבה
 DATABASE_URL = os.getenv("DATABASE_URL")
-JWT_SECRET = os.getenv("JWT_SECRET")  # המפתח מ-Supabase
-ALGORITHM = "ES256"
+JWKS_URL = os.getenv("JWKS_URL")  # הלינק החכם שלנו
 
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL environment variable is not set")
+if not JWKS_URL:
+    raise ValueError("JWKS_URL environment variable is not set")
+
+# הגדרת הלקוח שיודע למשוך את המפתח מ-Supabase אוטומטית
+jwks_client = PyJWKClient(JWKS_URL)
 
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -27,7 +32,7 @@ Base = declarative_base()
 class Course(Base):
     __tablename__ = "courses"
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(String, index=True)  # עמודת המשתמש
+    user_id = Column(String, index=True)
     course_name = Column(String)
     grade = Column(String)
     credits = Column(Float)
@@ -49,14 +54,23 @@ app.add_middleware(
 )
 
 
-# פונקציה לחילוץ ה-user_id מהטוקן
+# פונקציה חכמה לחילוץ ה-user_id בעזרת ה-Discovery URL
 def get_user_id(authorization: Optional[str] = Header(None)):
     if not authorization:
         raise HTTPException(status_code=401, detail="Missing Token")
     try:
         token = authorization.split(" ")[1]
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[ALGORITHM], options={"verify_aud": False})
-        return payload.get("sub")  # 'sub' זה ה-UID של Supabase
+        # מושך את המפתח הפומבי המתאים לטוקן הזה ספציפית
+        signing_key = jwks_client.get_signing_key_from_jwt(token)
+
+        # מפענח בעזרת המפתח שהורדנו
+        payload = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["ES256"],
+            options={"verify_aud": False}
+        )
+        return payload.get("sub")
     except Exception as e:
         print(f"JWT Error: {e}")
         raise HTTPException(status_code=401, detail="Invalid Token")
@@ -123,7 +137,6 @@ async def upload_transcript(file: UploadFile = File(...), db: Session = Depends(
     with pdfplumber.open(io.BytesIO(content)) as pdf:
         for page in pdf.pages:
             text = page.extract_text()
-            # לוגיקת החילוץ שלך (דוגמה בסיסית)
             lines = text.split('\n')
             for line in lines:
                 match = re.search(r'(\d{5,})\s+(.*?)\s+(\d+\.?\d*)\s+(\d+)', line)
@@ -133,7 +146,7 @@ async def upload_transcript(file: UploadFile = File(...), db: Session = Depends(
                         "course_name": match.group(2).strip(),
                         "grade": match.group(4),
                         "credits": float(match.group(3)),
-                        "semester": "Fall",  # ברירת מחדל
+                        "semester": "Fall",
                         "year": "2024-2025"
                     })
 
