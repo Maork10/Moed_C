@@ -4,15 +4,10 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d294567b-b4df-446c-82d8-f187aee5f856" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.env" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/moed-c-frontend/postcss.config.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/moed-c-frontend/tailwind.config.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/Moed_C.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Moed_C.iml" afterDir="false" />
+    <list default="true" id="d294567b-b4df-446c-82d8-f187aee5f856" name="Changes" comment="forcer le deploiment">
+      <change afterPath="$PROJECT_DIR$/moed-c-frontend/src/Auth.jsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/maorEnglishGS.pdf" beforeDir="false" afterPath="$PROJECT_DIR$/GradesSheet.pdf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/script.py" beforeDir="false" afterPath="$PROJECT_DIR$/script.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/moed-c-frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/moed-c-frontend/src/App.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -24,6 +19,7 @@
       <list>
         <option value="Python Script" />
         <option value="JavaScript File" />
+        <option value="JSX File" />
       </list>
     </option>
   </component>
@@ -154,12 +150,89 @@
       <updated>1777307124413</updated>
       <workItem from="1777307125450" duration="6380000" />
       <workItem from="1777313774779" duration="3643000" />
-      <workItem from="1777362043733" duration="1974000" />
+      <workItem from="1777362043733" duration="21615000" />
+      <workItem from="1777403530689" duration="2194000" />
     </task>
+    <task id="LOCAL-00001" summary="improve Prompt to groq&#10;start front">
+      <option name="closed" value="true" />
+      <created>1777364596837</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1777364596837</updated>
+    </task>
+    <task id="LOCAL-00002" summary="feat: implement course toggle for GPA simulation&#10;&#10;- Add is_included boolean to database model&#10;- Update API endpoints to handle course toggling&#10;- Add UI checkbox to include/exclude courses dynamically&#10;- Recalculate total credits and GPA in real-time based on active courses">
+      <option name="closed" value="true" />
+      <created>1777372254101</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1777372254101</updated>
+    </task>
+    <task id="LOCAL-00003" summary="Add the option to add a course manually">
+      <option name="closed" value="true" />
+      <created>1777374622405</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1777374622405</updated>
+    </task>
+    <task id="LOCAL-00004" summary="Add requirements.txt for Render&#10;Create a Server on Vercel">
+      <option name="closed" value="true" />
+      <created>1777380913189</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1777380913189</updated>
+    </task>
+    <task id="LOCAL-00005" summary="Add the backend on Render">
+      <option name="closed" value="true" />
+      <created>1777381932373</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1777381932373</updated>
+    </task>
+    <task id="LOCAL-00006" summary="add requirements for render">
+      <option name="closed" value="true" />
+      <created>1777382468124</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1777382468124</updated>
+    </task>
+    <task id="LOCAL-00007" summary="remove .env for security">
+      <option name="closed" value="true" />
+      <created>1777383978587</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1777383978587</updated>
+    </task>
+    <task id="LOCAL-00008" summary="forcer le deploiment">
+      <option name="closed" value="true" />
+      <created>1777385291574</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1777385291574</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="improve Prompt to groq&#10;start front" />
+    <MESSAGE value="feat: implement course toggle for GPA simulation&#10;&#10;- Add is_included boolean to database model&#10;- Update API endpoints to handle course toggling&#10;- Add UI checkbox to include/exclude courses dynamically&#10;- Recalculate total credits and GPA in real-time based on active courses" />
+    <MESSAGE value="Add the option to add a course manually" />
+    <MESSAGE value="Add requirements.txt for Render&#10;Create a Server on Vercel" />
+    <MESSAGE value="Add the backend on Render" />
+    <MESSAGE value="add requirements for render" />
+    <MESSAGE value="remove .env for security" />
+    <MESSAGE value="forcer le deploiment" />
+    <option name="LAST_COMMIT_MESSAGE" value="forcer le deploiment" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Moed_C$script.coverage" NAME="script Coverage Results" MODIFIED="1777360777374" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
