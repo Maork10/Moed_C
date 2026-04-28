@@ -1,13 +1,16 @@
+import os
+from dotenv import load_dotenv
+
+# 1. קודם כל ולפני הכל: טוענים את הסודות מקובץ ה-.env!
+load_dotenv()
+
+# 2. עכשיו כשהסודות בזיכרון, אפשר לייבא את שאר הספריות והקבצים שלנו
 import pdfplumber
 import json
 from groq import Groq
 from database import engine, Base, SessionLocal
 from models import CourseDB
-from dotenv import load_dotenv
-import os
 
-# הפקודה הזו טוענת את כל הסודות מקובץ ה-.env לתוך הזיכרון
-load_dotenv()
 
 def extract_text_from_pdf(pdf_path):
     text = ""
