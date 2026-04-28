@@ -12,7 +12,7 @@ function App() {
   const [isAddingNew, setIsAddingNew] = useState(false)
 
   const fetchCourses = () => {
-    fetch('http://localhost:8000/courses/')
+    fetch('https://moed-c.onrender.com/courses/')
       .then(res => res.json())
       .then(data => {
         setCourses(data)
@@ -68,7 +68,7 @@ function App() {
 
     setIsUploading(true)
     try {
-      const response = await fetch('http://localhost:8000/upload-transcript/', {
+      const response = await fetch('https://moed-c.onrender.com/upload-transcript/', {
         method: 'POST',
         body: formData,
       })
@@ -97,7 +97,7 @@ function App() {
     setEditingCourseId(null)
 
     try {
-      await fetch(`http://localhost:8000/courses/${courseId}`, {
+      await fetch(`https://moed-c.onrender.com/courses/${courseId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -114,7 +114,7 @@ function App() {
     setCourses(courses.filter(c => c.id !== courseId))
     setEditingCourseId(null)
     try {
-      await fetch(`http://localhost:8000/courses/${courseId}`, { method: 'DELETE' })
+      await fetch(`https://moed-c.onrender.com/courses/${courseId}`, { method: 'DELETE' })
     } catch (err) { console.error("Erreur de suppression", err) }
   }
 
@@ -123,7 +123,7 @@ function App() {
     const newStatus = course.is_included === false ? true : false
     setCourses(courses.map(c => c.id === course.id ? { ...c, is_included: newStatus } : c))
     try {
-      await fetch(`http://localhost:8000/courses/${course.id}`, {
+      await fetch(`https://moed-c.onrender.com/courses/${course.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -151,7 +151,7 @@ function App() {
 
     // Sauvegarde en base de données
     try {
-      const response = await fetch('http://localhost:8000/courses/', {
+      const response = await fetch('https://moed-c.onrender.com/courses/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -176,6 +176,10 @@ function App() {
     const g = String(c.grade).trim()
     return g !== "0" && g !== "0.0" && g !== "None" && g !== ""
   })
+
+  
+// Forcer le déploiement
+
 
   const groupedData = allDisplayableCourses.reduce((acc, course) => {
     const { year, semester } = course
