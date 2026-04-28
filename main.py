@@ -13,7 +13,7 @@ import re
 # הגדרות סביבה
 DATABASE_URL = os.getenv("DATABASE_URL")
 JWT_SECRET = os.getenv("JWT_SECRET")  # המפתח מ-Supabase
-ALGORITHM = "HS256"
+ALGORITHM = "ES256"
 
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL environment variable is not set")
