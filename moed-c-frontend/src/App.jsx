@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Auth from './Auth'
 import { supabase } from './supabaseClient' // <--- ייבוא הלקוח של Supabase
+import { BeatLoader } from 'react-spinners'
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -422,10 +423,14 @@ const getAuthHeaders = async (isJson = true) => {
           </div>
         ))}
 
-        {/* FLOATING UPLOAD BUTTON */}
+       {/* FLOATING UPLOAD BUTTON */}
         <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none">
-          <label className={`pointer-events-auto w-16 h-16 rounded-full flex items-center justify-center text-white text-4xl font-light shadow-2xl cursor-pointer transition ${isUploading ? 'bg-gray-400' : 'bg-moed-green hover:scale-110'}`} title="Upload Transcript PDF">
-            <span className="mb-1">{isUploading ? '...' : '+'}</span>
+          <label className={`pointer-events-auto w-16 h-16 rounded-full flex items-center justify-center text-white shadow-2xl transition ${isUploading ? 'bg-gray-400 cursor-not-allowed' : 'bg-moed-green hover:scale-110 text-4xl font-light cursor-pointer'}`} title="Upload Transcript PDF">
+            {isUploading ? (
+              <BeatLoader color="#ffffff" size={8} speedMultiplier={0.7} />
+            ) : (
+              <span className="mb-1">+</span>
+            )}
             <input type="file" className="hidden" accept=".pdf" onChange={handleFileUpload} disabled={isUploading} />
           </label>
         </div>
