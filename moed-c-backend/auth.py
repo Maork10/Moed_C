@@ -1,5 +1,6 @@
 import os
 import jwt
+from jwt import ExpiredSignatureError, InvalidTokenError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
@@ -39,8 +40,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         return user_id
 
     # אם תוקף האסימון פג (למשל המשתמש לא התחבר שבוע)
-    except jwt.ExpiredSignatureError:
+    except ExpiredSignatureError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired, please log in again")
     # אם מישהו ניסה לזייף את האסימון
-    except jwt.InvalidTokenError:
+    except InvalidTokenError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication token")

@@ -16,7 +16,6 @@ function App() {
   // --- פונקציית עזר להבאת Headers מאובטחים ---
 const getAuthHeaders = async (isJson = true) => {
     const { data: { session } } = await supabase.auth.getSession()
-    console.log("My current token is:", session?.access_token) // <--- שורת בדיקה
     const headers = {
       'Authorization': `Bearer ${session?.access_token}`
     }
