@@ -3,6 +3,8 @@ import Auth from './Auth'
 import { supabase } from './supabaseClient' // <--- ייבוא הלקוח של Supabase
 import { BeatLoader } from 'react-spinners'
 
+const API_URL = import.meta.env.VITE_API_URL || 'https://moed-c.onrender.com';
+
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [courses, setCourses] = useState([])
@@ -28,7 +30,7 @@ const getAuthHeaders = async (isJson = true) => {
  const fetchCourses = async () => {
     try {
       const headers = await getAuthHeaders()
-      const res = await fetch('https://moed-c.onrender.com/courses/', { headers })
+      const res = await fetch(`${API_URL}/courses/`, { headers })
 
       if (res.status === 401) {
         setIsAuthenticated(false)
@@ -113,6 +115,7 @@ const getAuthHeaders = async (isJson = true) => {
   // --- העלאת קובץ PDF מאובטחת ---
   const handleFileUpload = async (event) => {
     const file = event.target.files[0]
+    event.target.value = ""
     if (!file) return
     const formData = new FormData()
     formData.append('file', file)
@@ -120,7 +123,7 @@ const getAuthHeaders = async (isJson = true) => {
     setIsUploading(true)
     try {
       const headers = await getAuthHeaders(false) // false כי זה FormData
-      const response = await fetch('https://moed-c.onrender.com/upload-transcript/', {
+      const response = await fetch(`${API_URL}/upload-transcript/`, {
         method: 'POST',
         headers: headers,
         body: formData,
@@ -150,7 +153,7 @@ const getAuthHeaders = async (isJson = true) => {
 
     try {
       const headers = await getAuthHeaders()
-      await fetch(`https://moed-c.onrender.com/courses/${courseId}`, {
+      await fetch(`${API_URL}/courses/${courseId}`, {
         method: 'PUT',
         headers: headers,
         body: JSON.stringify({
@@ -168,7 +171,7 @@ const getAuthHeaders = async (isJson = true) => {
   const deleteCourse = async (courseId) => {
     try {
       const headers = await getAuthHeaders()
-      await fetch(`https://moed-c.onrender.com/courses/${courseId}`, {
+      await fetch(`${API_URL}/courses/${courseId}`, {
         method: 'DELETE',
         headers: headers
       })
@@ -182,7 +185,7 @@ const getAuthHeaders = async (isJson = true) => {
     const newStatus = course.is_included === false ? true : false
     try {
       const headers = await getAuthHeaders()
-      await fetch(`https://moed-c.onrender.com/courses/${course.id}`, {
+      await fetch(`${API_URL}/courses/${course.id}`, {
         method: 'PUT',
         headers: headers,
         body: JSON.stringify({
@@ -211,7 +214,7 @@ const getAuthHeaders = async (isJson = true) => {
 
     try {
       const headers = await getAuthHeaders()
-      const response = await fetch('https://moed-c.onrender.com/courses/', {
+      const response = await fetch(`${API_URL}/courses/`, {
         method: 'POST',
         headers: headers,
         body: JSON.stringify({

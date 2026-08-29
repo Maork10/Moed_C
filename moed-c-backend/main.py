@@ -132,14 +132,14 @@ def parse_transcript_with_ai(raw_text: str):
     try:
         response = client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             response_format={"type": "json_object"},
             temperature=0.1
         )
         json_response = json.loads(response.choices[0].message.content)
         return json_response.get("courses", [])
     except Exception as e:
-        print(f"Erreur lors de l'appel à l'API: {e}")
+        print(f"Error calling API: {e}")
         return None
 
 
