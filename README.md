@@ -2,7 +2,7 @@
 
 Moed C helps students follow their courses, credits and average.
 
-- **Transcript import:** reads the English PDF transcript, shows what it found, and saves only what the student confirms. The file is read on our server, is not sent to any other service, and is not kept.
+- **Transcript import:** reads the PDF transcript, in English or Hebrew, shows what it found, and saves only what the student confirms. The file is read on our server, is not sent to any other service, and is not kept.
 - **Averages:** academic average weighted by credits, average per semester, and the degree average. The share of Judaic Studies in it differs between students: it is read from the end of the transcript, or typed by the student, and kept in the browser.
 - **Simulator:** type possible grades, such as a Moed B, and see the new average. Real grades do not change.
 - **Goal:** shows the average needed in the remaining credits to reach a target.

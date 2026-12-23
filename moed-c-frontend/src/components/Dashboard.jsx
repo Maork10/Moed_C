@@ -94,12 +94,12 @@ export default function Dashboard({ userId }) {
     }
   }
 
-  const finishImport = async ({ added, updated }, official) => {
+  const finishImport = async ({ added, updated, unsure }, official) => {
     const found = judaicPercent(official)
     if (found !== null) setPercent(String(found))
     setDialog(null)
     setChosenYear(null)
-    setMessage({ text: (texts) => texts.imported(added, updated) })
+    setMessage({ text: (texts) => texts.imported(added, updated, unsure) })
     await refresh()
     celebrate(ring.current)
   }

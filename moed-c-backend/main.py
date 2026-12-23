@@ -8,7 +8,7 @@ from auth import get_user_id
 from database import IS_SQLITE, Base, engine, get_db
 from models import Course
 from schemas import CourseIn, CourseOut, CourseUpdate, ImportIn
-from transcript import TranscriptError, parse_transcript
+from transcript import HEBREW, TranscriptError, is_judaic, parse_transcript
 
 # Vercel refuses requests over 4.5 MB before they reach this code.
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -36,8 +36,48 @@ DECORATION = {"So", "Sk", "Cf", "Mn"}
 
 def course_key(name, year, semester):
     """Students add emoji to names, and older imports lost some spaces: ignore both."""
+    if is_judaic(name or ""):  # the same course in Hebrew and in English
+        name = "judaic studies"
     letters = (c for c in name or "" if not c.isspace() and unicodedata.category(c) not in DECORATION)
     return ("".join(letters).casefold(), year, semester)
+
+
+def match_translations(items, courses):
+    """Find the courses already saved in the other language, such as "Probability" and "הסתברות".
+
+    The table has no course number, so compare the year, semester, credits and grade.
+    Saved names are kept. Return the new items, the number of courses found, and the
+    names of the items whose grade could belong to several courses: they are not saved.
+    """
+
+    def place(course):
+        return course.year, course.semester, course.credits, bool(HEBREW.search(course.course_name or ""))
+
+    places = defaultdict(lambda: ([], []))
+    for item in items:
+        *where, hebrew = place(item)
+        places[(*where, not hebrew)][0].append(item)
+    for course in courses:
+        places[place(course)][1].append(course)
+
+    new, found, unsure = [], 0, []
+    for waiting, saved in places.values():
+        for item in [item for item in waiting if item.grade]:
+            twin = next((c for c in saved if (c.grade or "") == item.grade), None)
+            if twin:
+                waiting.remove(item)
+                saved.remove(twin)
+                found += 1
+        if not saved:
+            new += waiting
+        elif len(waiting) == len(saved) == 1 and not (saved[0].grade and waiting[0].grade):
+            saved[0].grade = saved[0].grade or waiting[0].grade
+            found += 1
+        else:
+            blank = [item for item in waiting if not item.grade][: len(saved)]
+            found += len(blank)
+            unsure += [item.course_name for item in waiting if item not in blank]
+    return new, found, unsure
 
 
 @router.get("/health")
@@ -98,7 +138,8 @@ def import_courses(data: ImportIn, db: Session = Depends(get_db), user_id: str =
     for course in db.query(Course).filter(Course.user_id == user_id).order_by(Course.id):
         existing[course_key(course.course_name, course.year, course.semester)].append(course)
 
-    added = updated = 0
+    updated = 0
+    renamed = []
     for item in data.courses:
         matches = existing[course_key(item.course_name, item.year, item.semester)]
         if matches:
@@ -109,10 +150,14 @@ def import_courses(data: ImportIn, db: Session = Depends(get_db), user_id: str =
                 course.grade = item.grade
             updated += 1
         else:
-            db.add(Course(user_id=user_id, **item.model_dump()))
-            added += 1
+            renamed.append(item)
+
+    left = [course for courses in existing.values() for course in courses]
+    new, same, unsure = match_translations(renamed, left)
+    db.add_all(Course(user_id=user_id, **item.model_dump()) for item in new)
+    added, updated = len(new), updated + same
     db.commit()
-    return {"added": added, "updated": updated}
+    return {"added": added, "updated": updated, "unsure": unsure}
 
 
 app = FastAPI(title="Moed C")

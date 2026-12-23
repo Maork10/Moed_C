@@ -80,7 +80,7 @@ def test_import_keeps_other_courses(client, sign_in):
             COURSE | {"course_name": "New", "semester": "Spring"},
         ]},
     )
-    assert result.json() == {"added": 2, "updated": 2}
+    assert result.json() == {"added": 2, "updated": 2, "unsure": []}
     saved = {(c["course_name"], c["semester"]): c for c in client.get("/api/courses/").json()}
     assert len(saved) == 5
     assert saved["Calculus", "Fall"]["grade"] == "97"
@@ -94,9 +94,28 @@ def test_import_recognizes_decorated_names(client, sign_in):
         client.post("/api/courses/", json=COURSE | {"course_name": name})
     names = ["Digital Design", "Automata & Formal Languages", "Linear Algebra II", "C#"]
     result = client.post("/api/transcript/import", json={"courses": [COURSE | {"course_name": n} for n in names]})
-    assert result.json() == {"added": 2, "updated": 2}
+    assert result.json() == {"added": 2, "updated": 2, "unsure": []}
     saved = [c["course_name"] for c in client.get("/api/courses/").json()]
     assert "Digital Design\U0001F621" in saved and "Digital Design" not in saved
+
+
+def test_import_in_the_other_language_does_not_duplicate(client, sign_in):
+    sign_in("A")
+    saved = [("Probability", "88", 2.5), ("Architecture", "88", 3), ("Programming", "88", 3), ("Project", "", 1.5),
+             ("Networks", "", 4), ("Algorithms", "", 4), ("Judaic Studies", "75", 0)]
+    for name, grade, credits in saved:
+        client.post("/api/courses/", json=COURSE | {"course_name": name, "grade": grade, "credits": credits})
+    hebrew = [("הסתברות", "88", 2.5), ("מבנה המחשב", "88", 3), ("תכנות מתקדם", "88", 3), ("פרויקט", "95", 1.5),
+              ("רשתות", "90", 4), ("אלגוריתמים", "", 4), ("לימודי קודש", "80", 0), ("קורס חדש", "70", 5)]
+    items = [COURSE | {"course_name": n, "grade": g, "credits": c} for n, g, c in hebrew]
+    result = client.post("/api/transcript/import", json={"courses": items}).json()
+    # Networks or Algorithms may have the new grade: nothing is guessed.
+    assert result == {"added": 1, "updated": 6, "unsure": ["רשתות"]}
+    grades = {c["course_name"]: c["grade"] for c in client.get("/api/courses/").json()}
+    assert grades == {
+        "Probability": "88", "Architecture": "88", "Programming": "88", "Project": "95",
+        "Networks": "", "Algorithms": "", "Judaic Studies": "80", "קורס חדש": "70",
+    }
 
 
 def test_preview_saves_nothing(client, sign_in, transcript_pdf):

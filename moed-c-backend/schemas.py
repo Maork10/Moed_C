@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
-PASS_WORDS = {"b", "pass", "credit", "exempt"}
+PASS_WORDS = {"b", "pass", "credit", "exempt", "זיכוי", "פטור", "עובר", "עבר"}
 
 
 def normalize_grade(value) -> str:
