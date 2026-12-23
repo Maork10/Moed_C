@@ -1,5 +1,4 @@
 import unicodedata
-from collections import defaultdict
 
 from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
@@ -8,7 +7,7 @@ from auth import get_user_id
 from database import IS_SQLITE, Base, engine, get_db
 from models import Course
 from schemas import CourseIn, CourseOut, CourseUpdate, ImportIn
-from transcript import HEBREW, TranscriptError, is_judaic, parse_transcript
+from transcript import TranscriptError, parse_transcript
 
 # Vercel refuses requests over 4.5 MB before they reach this code.
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -36,48 +35,8 @@ DECORATION = {"So", "Sk", "Cf", "Mn"}
 
 def course_key(name, year, semester):
     """Students add emoji to names, and older imports lost some spaces: ignore both."""
-    if is_judaic(name or ""):  # the same course in Hebrew and in English
-        name = "judaic studies"
     letters = (c for c in name or "" if not c.isspace() and unicodedata.category(c) not in DECORATION)
     return ("".join(letters).casefold(), year, semester)
-
-
-def match_translations(items, courses):
-    """Find the courses already saved in the other language, such as "Probability" and "הסתברות".
-
-    The table has no course number, so compare the year, semester, credits and grade.
-    Saved names are kept. Return the new items, the number of courses found, and the
-    names of the items whose grade could belong to several courses: they are not saved.
-    """
-
-    def place(course):
-        return course.year, course.semester, course.credits, bool(HEBREW.search(course.course_name or ""))
-
-    places = defaultdict(lambda: ([], []))
-    for item in items:
-        *where, hebrew = place(item)
-        places[(*where, not hebrew)][0].append(item)
-    for course in courses:
-        places[place(course)][1].append(course)
-
-    new, found, unsure = [], 0, []
-    for waiting, saved in places.values():
-        for item in [item for item in waiting if item.grade]:
-            twin = next((c for c in saved if (c.grade or "") == item.grade), None)
-            if twin:
-                waiting.remove(item)
-                saved.remove(twin)
-                found += 1
-        if not saved:
-            new += waiting
-        elif len(waiting) == len(saved) == 1 and not (saved[0].grade and waiting[0].grade):
-            saved[0].grade = saved[0].grade or waiting[0].grade
-            found += 1
-        else:
-            blank = [item for item in waiting if not item.grade][: len(saved)]
-            found += len(blank)
-            unsure += [item.course_name for item in waiting if item not in blank]
-    return new, found, unsure
 
 
 @router.get("/health")
@@ -127,37 +86,22 @@ def preview_transcript(file: UploadFile = File(...), user_id: str = Depends(get_
         raise HTTPException(status_code=422, detail=error.code)
 
 
-@router.post("/transcript/import")
-def import_courses(data: ImportIn, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
-    """Save the courses the student confirmed.
+@router.put("/courses/")
+def replace_courses(data: ImportIn, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    """Erase all the courses of the student and save the ones confirmed from a transcript.
 
-    A course already saved with the same name, year and semester is updated. All the
-    others, such as courses added by hand, are kept.
+    It is one transaction: if saving fails, the old courses stay.
     """
-    existing = defaultdict(list)
-    for course in db.query(Course).filter(Course.user_id == user_id).order_by(Course.id):
-        existing[course_key(course.course_name, course.year, course.semester)].append(course)
-
-    updated = 0
-    renamed = []
+    mine = db.query(Course).filter(Course.user_id == user_id)
+    names = {course_key(c.course_name, c.year, c.semester): c.course_name for c in mine}
+    mine.delete()
     for item in data.courses:
-        matches = existing[course_key(item.course_name, item.year, item.semester)]
-        if matches:
-            course = matches.pop(0)
-            course.credits = item.credits
-            # A transcript printed before the grade was published must not erase it.
-            if item.grade:
-                course.grade = item.grade
-            updated += 1
-        else:
-            renamed.append(item)
-
-    left = [course for courses in existing.values() for course in courses]
-    new, same, unsure = match_translations(renamed, left)
-    db.add_all(Course(user_id=user_id, **item.model_dump()) for item in new)
-    added, updated = len(new), updated + same
+        course = Course(user_id=user_id, **item.model_dump())
+        # The emoji a student added to a name are the only thing that is kept.
+        course.course_name = names.get(course_key(item.course_name, item.year, item.semester), item.course_name)
+        db.add(course)
     db.commit()
-    return {"added": added, "updated": updated, "unsure": unsure}
+    return {"saved": len(data.courses)}
 
 
 app = FastAPI(title="Moed C")

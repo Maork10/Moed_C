@@ -4,7 +4,7 @@ import { format, formatCredits, getStats, readGrade } from '../lib/grades'
 import { errorText, useLanguage } from '../lib/i18n'
 import Modal from './Modal'
 
-export default function ImportDialog({ onImported, onClose }) {
+export default function ImportDialog({ replacedCount, onImported, onClose }) {
   const { t } = useLanguage()
   const [result, setResult] = useState(null)
   const [skipped, setSkipped] = useState(new Set())
@@ -83,11 +83,12 @@ export default function ImportDialog({ onImported, onClose }) {
               </li>
             ))}
           </ul>
+          {replacedCount > 0 && <p className="mb-3 error">{t.importReplaces(replacedCount)}</p>}
           <button
             type="button" disabled={isBusy || chosen.length === 0} className="btn-primary w-full"
-            onClick={() => run(async () => onImported(await api.import(chosen), result.official))}
+            onClick={() => run(async () => onImported(await api.replaceAll(chosen), result.official))}
           >
-            {t.importSave(chosen.length)}
+            {replacedCount > 0 ? t.importReplace(chosen.length) : t.importSave(chosen.length)}
           </button>
         </>
       )}

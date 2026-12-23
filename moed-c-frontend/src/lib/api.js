@@ -48,5 +48,6 @@ export const api = {
     form.append('file', file)
     return request('/transcript/preview', { method: 'POST', form })
   },
-  import: (courses) => request('/transcript/import', { method: 'POST', json: { courses } }),
+  /** Erases all the courses of the student and saves these. */
+  replaceAll: (courses) => request('/courses/', { method: 'PUT', json: { courses } }),
 }

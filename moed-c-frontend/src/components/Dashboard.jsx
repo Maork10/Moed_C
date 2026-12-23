@@ -94,12 +94,13 @@ export default function Dashboard({ userId }) {
     }
   }
 
-  const finishImport = async ({ added, updated, unsure }, official) => {
-    const found = judaicPercent(official)
-    if (found !== null) setPercent(String(found))
+  const finishImport = async ({ saved }, official) => {
+    // Everything comes from the new transcript, so nothing of the old one stays.
+    setPercent(String(judaicPercent(official) ?? ''))
+    setPossible(null)
     setDialog(null)
     setChosenYear(null)
-    setMessage({ text: (texts) => texts.imported(added, updated, unsure) })
+    setMessage({ text: (texts) => texts.imported(saved) })
     await refresh()
     celebrate(ring.current)
   }
@@ -126,7 +127,7 @@ export default function Dashboard({ userId }) {
 
   const dialogs = (
     <>
-      {dialog === 'import' && <ImportDialog onImported={finishImport} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog replacedCount={courses.length} onImported={finishImport} onClose={() => setDialog(null)} />}
       {dialog && dialog !== 'import' && (
         <CourseForm
           course={dialog === 'new' ? null : dialog} defaultYear={year}
