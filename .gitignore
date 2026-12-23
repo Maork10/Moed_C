@@ -12,3 +12,6 @@ dist/
 # Personal data: never commit a real transcript or a local database
 *.pdf
 *.db
+
+# Personal notes for Claude Code
+CLAUDE.local.md

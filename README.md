@@ -33,6 +33,8 @@ npm install
 npm run dev
 ```
 
+On Windows, once both `.env` files exist, `lancer.cmd` installs what is missing, starts both and opens the site.
+
 ## Tests
 
 `pytest` in `moed-c-backend`, and `npm test` and `npm run lint` in `moed-c-frontend`.
