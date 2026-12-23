@@ -1,22 +1,22 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean
+from sqlalchemy import Boolean, Column, Float, Integer, String
+
 from database import Base
 
 
-class CourseDB(Base):
-    __tablename__ = "courses"  # שם הטבלה בבסיס הנתונים
+class Course(Base):
+    """Same table and columns as the first version of the site, so no migration is needed.
 
-    # מזהה ייחודי של השורה עצמה
+    `grade` is stored as text: a number from 0 to 100, "B" for a pass without a
+    number, or "" for a course that has no grade yet.
+    """
+
+    __tablename__ = "courses"
+
     id = Column(Integer, primary_key=True, index=True)
-
-    # 🌟 העמודה החדשה והקריטית! פה נשמור את מזהה המשתמש של Supabase
     user_id = Column(String, index=True)
-
-    # שאר העמודות של הקורס
-    course_name = Column(String, index=True)
+    course_name = Column(String)
     grade = Column(String)
     credits = Column(Float)
     semester = Column(String)
     year = Column(String)
-
-    # העמודה של חבר שלך ל-React
     is_included = Column(Boolean, default=True)

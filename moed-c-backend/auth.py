@@ -1,47 +1,43 @@
+import logging
 import os
+
 import jwt
-from jwt import ExpiredSignatureError, InvalidTokenError
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import PyJWKClient
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
-# הגדרת "שומר" שמצפה לקבל אסימון (Token) מסוג Bearer
-security = HTTPBearer()
+JWKS_URL = os.getenv("JWKS_URL")
+if not JWKS_URL:
+    raise ValueError("JWKS_URL environment variable is not set")
+
+JWKS_SUFFIX = "/.well-known/jwks.json"
+# Supabase signs its tokens with the auth URL as issuer: the JWKS URL without its suffix.
+ISSUER = JWKS_URL.removesuffix(JWKS_SUFFIX) if JWKS_URL.endswith(JWKS_SUFFIX) else None
+
+jwks_client = PyJWKClient(JWKS_URL)
+bearer = HTTPBearer(auto_error=False)
 
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """
-    הפונקציה הזו בודקת את האסימון שהגיע מה-Frontend.
-    אם האסימון תקין - היא מחזירה את ה-ID הייחודי של המשתמש.
-    אם לא - היא חוסמת את הגישה (שגיאה 401).
-    """
-    token = credentials.credentials
-    jwt_secret = os.environ.get("SUPABASE_JWT_SECRET")
-
-    if not jwt_secret:
-        raise HTTPException(status_code=500, detail="JWT Secret is missing in server configuration")
-
+def get_user_id(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Missing token")
     try:
-        # פייתון מנסה לפענח את האסימון בעזרת הסוד של Supabase
+        key = jwks_client.get_signing_key_from_jwt(credentials.credentials).key
         payload = jwt.decode(
-            token,
-            jwt_secret,
-            algorithms=["HS256"],
-            audience="authenticated"
+            credentials.credentials,
+            key,
+            algorithms=["ES256"],
+            audience="authenticated",
+            issuer=ISSUER,
+            options={"require": ["exp", "sub"]},
         )
-
-        # אם ההצפנה עברה בהצלחה, אנחנו שולפים את ה-ID של המשתמש (נקרא 'sub' ב-JWT)
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
-
-        return user_id
-
-    # אם תוקף האסימון פג (למשל המשתמש לא התחבר שבוע)
-    except ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired, please log in again")
-    # אם מישהו ניסה לזייף את האסימון
-    except InvalidTokenError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication token")
+    except jwt.PyJWKClientConnectionError:
+        logger.exception("Could not reach the JWKS endpoint")
+        raise HTTPException(status_code=503, detail="Sign-in service unavailable")
+    except (jwt.InvalidTokenError, jwt.PyJWKClientError):
+        raise HTTPException(status_code=401, detail="Invalid token")
+    return payload["sub"]

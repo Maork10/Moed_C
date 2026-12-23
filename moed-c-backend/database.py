@@ -1,24 +1,32 @@
 import os
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
-from dotenv import load_dotenv
 
-# טעינת המשתנים מקובץ ה-.env
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
 load_dotenv()
 
-# שליפת הכתובת. אם ה-.env תקין, הוא ימשוך את הכתובת של Supabase
-SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL environment variable is not set")
 
-if SQLALCHEMY_DATABASE_URL:
-    print(f"🚀 Connecting to PostgreSQL (Supabase)...")
-else:
-    # רק אם אין DATABASE_URL ב-.env, הוא יחזור ל-SQLite
-    SQLALCHEMY_DATABASE_URL = "sqlite:///./grades.db"
-    print(f"🏠 Connecting to local SQLite (grades.db)...")
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
-# הגדרות מיוחדות ל-SQLite (ביצוע בטרדים) שלא נדרשות ב-Postgres
-connect_args = {"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    connect_args={"check_same_thread": False} if IS_SQLITE else {},
+)
+SessionLocal = sessionmaker(autoflush=False, bind=engine)
 
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=connect_args)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

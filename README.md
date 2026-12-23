@@ -1,35 +1,48 @@
-# 🎓 Moed-C: The Ultimate Academic Manager
+# Moed C
 
-> **Are you a student? Do you find yourself recalculating your GPA after every single new grade? That's exactly why we created MOED-C!** 
+Moed C helps students follow their courses, credits and average.
 
-Moed-C is a smart academic management system designed to bring order to the chaos of grades, credits, and GPAs—in a simple, secure, and automated way.
+- **Transcript import:** reads the English PDF transcript, shows what it found, and saves only what the student confirms. The file is read on our server, is not sent to any other service, and is not kept.
+- **Averages:** academic average weighted by credits, average per semester, and the degree average (80% academic, 20% Judaic Studies).
+- **Simulator:** type possible grades, such as a Moed B, and see the new average. Real grades do not change.
+- **Goal:** shows the average needed in the remaining credits to reach a target.
+- **Hebrew and English**, on phone and computer.
 
-Instead of wrestling with clunky Excel spreadsheets or crunching numbers on a calculator after every exam, our system gives you an up-to-date snapshot of your academic status at any given moment.
+## How it is built
 
----
+| Part | Folder | Tools | Hosted on |
+| --- | --- | --- | --- |
+| Site | `moed-c-frontend` | React, Vite, Tailwind CSS | Vercel |
+| API | `moed-c-backend` | FastAPI, SQLAlchemy, pdfplumber | Render |
+| Accounts and data | | Supabase (Auth and PostgreSQL) | Supabase |
 
-## ✨ What can you do with MOED-C?
+## Run it locally
 
-* 🔐 **Secure Personal Space:** Personal registration and login for every student (with a username and password). Your data is private and accessible only to you, from any device.
-* 📄 **Smart AI Transcript Scanning:** Say goodbye to tedious typing! Simply upload your official transcript (in English) as a PDF file, and our system will parse it, extract the data, and populate all your courses automatically.
-* 📊 **Real-Time GPA & Credits Calculation:** Every course added and every grade updated instantly recalculates your overall GPA and total academic credits on the screen.
-* 🧮 **"Moed B" (Retake) Simulator:** Debating whether to retake an exam or drop a course? With a simple toggle button, you can include or exclude specific courses to see how they affect your overall GPA without actually deleting the data.
-* ✍️ **Full Control:** Easily add courses manually, edit existing grades, or delete courses entirely.
-* 📅 **Organized Dashboard:** The system visually organizes all your courses by academic years and semesters (Semester A, Semester B, and Semester Elul) for maximum clarity.
+Copy `.env.example` to `.env` in both folders and fill in the values.
 
----
+```bash
+cd moed-c-backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+uvicorn main:app --reload
+```
 
-## 🤔 Why did we build this?
+```bash
+cd moed-c-frontend
+npm install
+npm run dev
+```
 
-Student life is busy and stressful enough as it is. We noticed a lack of simple, user-friendly tools to help track degree progress. Most of us lose track of our earned credits or waste time on complicated GPA calculations (especially with varying course weights or "Pass/Fail" grades). 
-Moed-C solves this exact pain point by making all your academic information accessible in one clean, fast, and unified dashboard.
+## Tests
 
----
+`pytest` in `moed-c-backend`, and `npm test` and `npm run lint` in `moed-c-frontend`.
 
-## 🛠️ Tech Stack
+## Putting it online
 
-This project is built on a modern and secure Client-Server architecture:
+Deploy the API and the site together: the old site cannot import transcripts with the new API, and the reverse.
 
-* **Frontend:** A fast, responsive UI built with **React** and **Vite**, featuring a clean design using **Tailwind CSS**.
-* **Backend:** A robust **Python** server powered by **FastAPI** that handles the core logic, calculations, and AI-driven PDF parsing.
-* **Database & Auth:** A **PostgreSQL** database managed via **Supabase**, which also provides advanced user authentication (with Row Level Security enabled for maximum data protection).
+- Render: `DATABASE_URL`, `JWKS_URL`, and `ALLOWED_ORIGINS` if the site address is not `https://moed-c.vercel.app`. `GROQ_API_KEY` is no longer used.
+- Supabase: add the site address to the allowed redirect URLs, so that the password reset link works.
+- The `courses` table is unchanged. No migration is needed.
+
+Never commit a `.env` file or a real transcript.

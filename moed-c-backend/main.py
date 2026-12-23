@@ -1,231 +1,114 @@
 import os
-import jwt
-from jwt import PyJWKClient
-from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
+from collections import defaultdict
+
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
-from typing import Optional
-import pdfplumber
-import io
-import json
-from groq import Groq
+from sqlalchemy.orm import Session
 
-# הגדרות סביבה
-DATABASE_URL = os.getenv("DATABASE_URL")
-JWKS_URL = os.getenv("JWKS_URL")
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")  # משתנה חדש עבור Groq
+from auth import get_user_id
+from database import IS_SQLITE, Base, engine, get_db
+from models import Course
+from schemas import CourseIn, CourseOut, CourseUpdate, ImportIn
+from transcript import TranscriptError, parse_transcript
 
-if not DATABASE_URL:
-    raise ValueError("DATABASE_URL environment variable is not set")
-if not JWKS_URL:
-    raise ValueError("JWKS_URL environment variable is not set")
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+DEFAULT_ORIGINS = "https://moed-c.vercel.app,http://localhost:5173"
 
-# הגדרת הלקוח שיודע למשוך את המפתח מ-Supabase אוטומטית
-jwks_client = PyJWKClient(JWKS_URL)
+# Local development only. In production the table is managed in Supabase, where a
+# table created from here would not have Row Level Security.
+if IS_SQLITE:
+    Base.metadata.create_all(bind=engine)
 
-engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
-
-
-# מודל בסיס הנתונים
-class Course(Base):
-    __tablename__ = "courses"
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(String, index=True)
-    course_name = Column(String)
-    grade = Column(String)
-    credits = Column(Float)
-    semester = Column(String)
-    year = Column(String)
-    is_included = Column(Boolean, default=True)
-
-
-Base.metadata.create_all(bind=engine)
-
-app = FastAPI()
-
+app = FastAPI(title="Moed C")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[o.strip() for o in os.getenv("ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if o.strip()],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
-# פונקציה חכמה לחילוץ ה-user_id בעזרת ה-Discovery URL
-def get_user_id(authorization: Optional[str] = Header(None)):
-    if not authorization:
-        raise HTTPException(status_code=401, detail="Missing Token")
-    try:
-        token = authorization.split(" ")[1]
-        signing_key = jwks_client.get_signing_key_from_jwt(token)
-
-        payload = jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["ES256"],
-            options={"verify_aud": False}
-        )
-        return payload.get("sub")
-    except Exception as e:
-        print(f"JWT Error: {e}")
-        raise HTTPException(status_code=401, detail="Invalid Token")
+def own_course(course_id: int, db: Session, user_id: str) -> Course:
+    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Not found")
+    return course
 
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+def course_key(name, year, semester):
+    return (" ".join((name or "").split()).casefold(), year, semester)
 
 
-# --- פונקציית ה-AI של Groq ---
-def parse_transcript_with_ai(raw_text: str):
-    if not GROQ_API_KEY:
-        print("❌ שגיאה: לא נמצא מפתח API של GROQ.")
-        return None
-
-    client = Groq(api_key=GROQ_API_KEY)
-
-    prompt = f"""
-            You are an expert data extractor parsing an academic transcript in English. 
-
-            CRITICAL RULES FOR EXTRACTION:
-            1. EXCLUSION RULES (CRITICAL): 
-               - If the "Credits" for a course are exactly 0 or 0.00, YOU MUST IGNORE THIS COURSE COMPLETELY. Do not include it in the final JSON. 
-               - If the "Grade" column is completely EMPTY, BLANK, or MISSING for a course, YOU MUST IGNORE THIS COURSE COMPLETELY. Do not include it in the final JSON.
-
-            2. GRADE RULES (CRITICAL - FIX FOR FAILING GRADES): 
-               - If the "Grade" is a word like "Credit", "Exempt", or "Pass", output the uppercase string "B".
-               - IF THE GRADE CONTAINS A NUMBER FOLLOWED BY A LETTER (e.g., "45f" or "45F"), EXTRACT ONLY THE NUMERIC VALUE (e.g., return 45). DO NOT output "B" for failing grades.
-
-            3. COLUMNS TO EXTRACT:
-               - "Semester" (e.g., Summer, Fall, Spring) -> map to "semester".
-               - "Course Name" (The exact name of the course. Ignore the course number) -> map to "course_name".
-               - "Credits" (The academic coefficient) -> map to "credits".
-               - "Grade" (The numerical grade or "B") -> map to "grade".
-               STRICTLY IGNORE the "Weekly Hours" and "Course Number" columns.
-
-            4. RELIGION COURSES: 
-               Strictly skip any course named "Judaic Studies" or located in a table under the "Judaic Studies" section.
-
-            5. ACADEMIC YEAR:
-               Identify the "Academic year:" (e.g., "2024-2025" or "2025-2026") printed above each table. Assign this year to the "year" key for every course in that table.
-
-            Return a valid JSON object with a single key 'courses' containing an array of objects.
-            Each object must have exactly these keys:
-            - "course_name" (string)
-            - "grade" (number or the string "B")
-            - "credits" (number, MUST BE GREATER THAN 0)
-            - "semester" (string)
-            - "year" (string)
-
-            Transcript text:
-            {raw_text}
-            """
-
-    try:
-        response = client.chat.completions.create(
-            messages=[{"role": "user", "content": prompt}],
-            model="qwen/qwen3.8-27b",
-            response_format={"type": "json_object"},
-            temperature=0.1
-        )
-        json_response = json.loads(response.choices[0].message.content)
-        return json_response.get("courses", [])
-    except Exception as e:
-        print(f"Error calling API: {e}")
-        return None
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 
-# --- ניהול הראוטים ---
-
-@app.get("/courses/")
+@app.get("/courses/", response_model=list[CourseOut])
 def get_courses(db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
-    return db.query(Course).filter(Course.user_id == user_id).all()
+    return db.query(Course).filter(Course.user_id == user_id).order_by(Course.id).all()
 
 
-@app.post("/courses/")
-def add_course(course_data: dict, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
-    new_course = Course(
-        user_id=user_id,
-        course_name=course_data.get("course_name"),
-        grade=str(course_data.get("grade")),
-        credits=float(course_data.get("credits") or 0),
-        semester=course_data.get("semester"),
-        year=course_data.get("year"),
-        is_included=course_data.get("is_included", True)
-    )
-    db.add(new_course)
+@app.post("/courses/", response_model=CourseOut, status_code=201)
+def add_course(data: CourseIn, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    course = Course(user_id=user_id, **data.model_dump())
+    db.add(course)
     db.commit()
-    db.refresh(new_course)
-    return new_course
+    return course
 
 
-@app.delete("/courses/{course_id}")
-def delete_course(course_id: int, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
-    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Not found")
-    db.delete(course)
-    db.commit()
-    return {"status": "deleted"}
-
-
-@app.put("/courses/{course_id}")
-def update_course(course_id: int, update_data: dict, db: Session = Depends(get_db),
-                  user_id: str = Depends(get_user_id)):
-    course = db.query(Course).filter(Course.id == course_id, Course.user_id == user_id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Not found")
-    for key, value in update_data.items():
+@app.put("/courses/{course_id}", response_model=CourseOut)
+def update_course(
+    course_id: int, data: CourseUpdate, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)
+):
+    course = own_course(course_id, db, user_id)
+    for key, value in data.model_dump(exclude_unset=True).items():
         setattr(course, key, value)
     db.commit()
     return course
 
 
-@app.post("/upload-transcript/")
-async def upload_transcript(file: UploadFile = File(...), db: Session = Depends(get_db),
-                            user_id: str = Depends(get_user_id)):
-    content = await file.read()
+@app.delete("/courses/{course_id}", status_code=204)
+def delete_course(course_id: int, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    db.delete(own_course(course_id, db, user_id))
+    db.commit()
 
-    # חילוץ הטקסט הגולמי מה-PDF
-    raw_text = ""
-    with pdfplumber.open(io.BytesIO(content)) as pdf:
-        for page in pdf.pages:
-            raw_text += page.extract_text() + "\n"
 
-    if not raw_text.strip():
-        raise HTTPException(status_code=400, detail="Could not extract text from PDF")
+@app.post("/transcript/preview")
+def preview_transcript(file: UploadFile = File(...), user_id: str = Depends(get_user_id)):
+    """Read the PDF and return what was found. Nothing is saved."""
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="too_large")
+    try:
+        return parse_transcript(content)
+    except TranscriptError as error:
+        raise HTTPException(status_code=422, detail=error.code)
 
-    # שליחה ל-Groq AI שיעשה את העבודה הקשה
-    courses_found = parse_transcript_with_ai(raw_text)
 
-    # אם נמצאו קורסים על ידי ה-AI - מוחקים היסטוריה ושומרים חדשים
-    if courses_found and len(courses_found) > 0:
-        # מחיקת הנתונים הישנים של המשתמש בלבד
-        db.query(Course).filter(Course.user_id == user_id).delete()
+@app.post("/transcript/import")
+def import_courses(data: ImportIn, db: Session = Depends(get_db), user_id: str = Depends(get_user_id)):
+    """Save the courses the student confirmed.
 
-        # הוספת הנתונים החדשים
-        for c in courses_found:
-            new_course = Course(
-                user_id=user_id,
-                course_name=c.get("course_name"),
-                grade=str(c.get("grade")),
-                credits=float(c.get("credits", 0)),
-                semester=c.get("semester"),
-                year=c.get("year"),
-                is_included=True
-            )
-            db.add(new_course)
+    A course already saved with the same name, year and semester is updated. All the
+    others, such as courses added by hand, are kept.
+    """
+    existing = defaultdict(list)
+    for course in db.query(Course).filter(Course.user_id == user_id).order_by(Course.id):
+        existing[course_key(course.course_name, course.year, course.semester)].append(course)
 
-        db.commit()
-        return {"message": f"Deleted old history and added {len(courses_found)} new courses via AI"}
-    else:
-        # אם ה-AI לא מצא כלום (העלו קובץ שגוי), לא נוגעים בהיסטוריה
-        return {"message": "No courses found by AI. Old courses were kept safe."}
+    added = updated = 0
+    for item in data.courses:
+        matches = existing[course_key(item.course_name, item.year, item.semester)]
+        if matches:
+            course = matches.pop(0)
+            course.credits = item.credits
+            # A transcript printed before the grade was published must not erase it.
+            if item.grade:
+                course.grade = item.grade
+            updated += 1
+        else:
+            db.add(Course(user_id=user_id, **item.model_dump()))
+            added += 1
+    db.commit()
+    return {"added": added, "updated": updated}
