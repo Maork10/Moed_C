@@ -1,6 +1,4 @@
 export const PASS_MARK = 60
-/** Share of Judaic Studies in the degree average, as printed on the transcript. */
-export const JUDAIC_SHARE = 0.2
 export const SEMESTERS = ['Summer', 'Fall', 'Spring']
 
 const PASS_WORDS = ['B', 'PASS', 'CREDIT', 'EXEMPT']
@@ -22,7 +20,27 @@ export const isValidGrade = (raw) => {
 export const isJudaic = (course) => /judaic studies|לימודי קודש/i.test(course.course_name ?? '')
 export const isIncluded = (course) => course.is_included !== false
 
-export function getStats(courses) {
+/**
+ * Percentage of Judaic Studies in the degree average, from the end of a transcript, or null.
+ * It differs between students and is printed rounded (27%), so it is found again from the
+ * three printed averages (26.7%), as long as the result agrees with the printed one.
+ */
+export function judaicPercent({ judaic_percent: printed, judaic_average: judaic, academic_average: academic, degree_average: degree }) {
+  if (printed == null) return null
+  if (judaic == null || academic == null || degree == null || judaic === academic) return printed
+  const exact = ((academic - degree) / (academic - judaic)) * 100
+  return Math.round(Math.min(printed + 0.5, Math.max(printed - 0.5, exact)) * 100) / 100
+}
+
+/** What the student typed or imported, as a number from 0 to 100, or null. */
+export const readPercent = (raw) => {
+  const text = String(raw ?? '').trim()
+  const value = Number(text)
+  return text !== '' && value >= 0 && value <= 100 ? value : null
+}
+
+/** `percent` is the part of Judaic Studies in the degree average. Without it, that average is unknown. */
+export function getStats(courses, percent = null) {
   let points = 0
   let weight = 0
   let earned = 0
@@ -47,8 +65,8 @@ export function getStats(courses) {
   const average = weight ? points / weight : null
   const judaicAverage = judaic.length ? judaic.reduce((a, b) => a + b, 0) / judaic.length : null
   const degreeAverage =
-    average !== null && judaicAverage !== null
-      ? average * (1 - JUDAIC_SHARE) + judaicAverage * JUDAIC_SHARE
+    average !== null && judaicAverage !== null && percent !== null
+      ? average * (1 - percent / 100) + (judaicAverage * percent) / 100
       : null
   return { points, weight, earned, pending, average, judaicAverage, degreeAverage }
 }

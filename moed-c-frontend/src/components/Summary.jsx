@@ -5,7 +5,7 @@ import { useAnimatedNumber } from '../lib/motion'
 import { useSaved } from '../lib/storage'
 import Ring from './Ring'
 
-export function Averages({ stats, simulated, target, ringRef }) {
+export function Averages({ stats, simulated, target, percent, onPercent, ringRef }) {
   const { t } = useLanguage()
   const [total, setTotal] = useSaved('degree-credits')
   const shown = simulated ?? stats
@@ -26,10 +26,20 @@ export function Averages({ stats, simulated, target, ringRef }) {
       </div>
 
       <dl className="mx-auto mt-4 max-w-sm space-y-4">
-        {shown.degreeAverage !== null && (
-          <div className="flex items-end justify-between gap-4">
-            <dt className="font-semibold">{t.degreeAverage}<span className="block text-sm font-normal text-lilac">{t.degreeHint}</span></dt>
-            <dd className="text-2xl font-bold tabular-nums">{format(shown.degreeAverage)}</dd>
+        {shown.judaicAverage !== null && (
+          <div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="font-semibold">{t.degreeAverage}</dt>
+              <dd className="text-2xl font-bold tabular-nums">{format(shown.degreeAverage)}</dd>
+            </div>
+            <label className="mt-2 flex items-center justify-between gap-4 text-sm text-lilac">
+              {t.judaicPercent}
+              <input
+                type="number" dir="ltr" min="0" max="100" step="any" placeholder="?" value={percent} onChange={(e) => onPercent(e.target.value)}
+                className="h-11 w-20 rounded-xl border-2 border-lilac/50 bg-transparent text-center text-lg font-bold text-white placeholder:text-lilac focus:border-marker focus:outline-none"
+              />
+            </label>
+            {shown.degreeAverage === null && <p className="mt-1 text-sm text-lilac">{t.judaicMissing}</p>}
           </div>
         )}
         <div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentYear, getStats, groupCourses, isValidGrade, neededAverage, readGrade, simulate } from './grades'
+import { currentYear, getStats, groupCourses, isValidGrade, judaicPercent, neededAverage, readGrade, readPercent, simulate } from './grades'
 
 const course = (grade, credits, extra) => ({ id: 1, course_name: 'x', grade, credits, is_included: true, ...extra })
 
@@ -19,12 +19,38 @@ describe('getStats', () => {
   it('ignores excluded courses', () => {
     expect(getStats([course('90', 5), course('10', 5, { is_included: false })]).average).toBe(90)
   })
-  it('counts Judaic Studies for 20% of the degree average', () => {
+  it('counts Judaic Studies with the percentage of the student', () => {
     const judaic = { course_name: 'Judaic Studies' }
-    const stats = getStats([course('90', 5), course('75', 0, judaic), course('85', 0, judaic)])
-    expect(stats).toMatchObject({ average: 90, judaicAverage: 80 })
-    expect(stats.degreeAverage).toBeCloseTo(88)
+    const courses = [course('90', 5), course('75', 0, judaic), course('85', 0, judaic)]
+    expect(getStats(courses, 20)).toMatchObject({ average: 90, judaicAverage: 80 })
+    expect(getStats(courses, 20).degreeAverage).toBeCloseTo(88)
+    expect(getStats(courses, 27).degreeAverage).toBeCloseTo(87.3)
+    expect(getStats(courses, 0).degreeAverage).toBe(90)
   })
+  it('does not guess the degree average without the percentage', () => {
+    const stats = getStats([course('90', 5), course('80', 0, { course_name: 'Judaic Studies' })])
+    expect(stats).toMatchObject({ judaicAverage: 80, degreeAverage: null })
+  })
+})
+
+describe('judaicPercent', () => {
+  const official = { judaic_percent: 27, judaic_average: 80, academic_average: 90, degree_average: 87.33 }
+  it('finds the percentage behind the rounded one', () => {
+    expect(judaicPercent(official)).toBe(26.7)
+  })
+  it('never moves away from the printed percentage', () => {
+    expect(judaicPercent({ ...official, degree_average: 85 })).toBe(27.5)
+    expect(judaicPercent({ ...official, judaic_average: 90 })).toBe(27)
+    expect(judaicPercent({ ...official, degree_average: null })).toBe(27)
+  })
+  it('gives nothing when the transcript has none', () => {
+    expect(judaicPercent({ judaic_percent: null })).toBeNull()
+  })
+})
+
+it('reads a typed percentage', () => {
+  expect(['27', '0', '26.7'].map(readPercent)).toEqual([27, 0, 26.7])
+  expect(['', '-1', '101', 'abc', null].map(readPercent)).toEqual([null, null, null, null, null])
 })
 
 it('finds the average needed to reach a target', () => {

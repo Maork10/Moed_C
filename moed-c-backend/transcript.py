@@ -14,6 +14,9 @@ TOTALS = {
     "credits": re.compile(r"Accumulated credits:\s*([\d.]+)"),
     "degree_average": re.compile(r"Degree average:\s*([\d.]+)"),
     "academic_average": re.compile(r"Academic average:\s*(?:\(\d+%\)\s*)?([\d.]+)"),
+    # The share of Judaic Studies in the degree average is not the same for every student.
+    "judaic_percent": re.compile(r"Judaic Studies average:\s*\((\d+(?:\.\d+)?)%\)"),
+    "judaic_average": re.compile(r"Judaic Studies average:\s*(?:\([\d.]+%\)\s*)?([\d.]+)"),
 }
 
 

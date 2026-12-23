@@ -88,6 +88,7 @@ def transcript_pdf():
             "Academic year: 2025-2026",
             [HEADER, ["Spring", "6", "Operating Systems", "5.00", "4.00", ""], ["Spring", "7", "Networks", "5.00", "4.00", "??"]],
             "Accumulated credits: 8.50 Degree average: 70.00",
-            "Academic average: (80%) 67.50",
+            "Academic average: (73%) 67.50",
+            "Judaic Studies average: (27%) 80.00",
         ]
     )

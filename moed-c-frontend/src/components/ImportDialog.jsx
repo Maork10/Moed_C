@@ -85,7 +85,7 @@ export default function ImportDialog({ onImported, onClose }) {
           </ul>
           <button
             type="button" disabled={isBusy || chosen.length === 0} className="btn-primary w-full"
-            onClick={() => run(async () => onImported(await api.import(chosen)))}
+            onClick={() => run(async () => onImported(await api.import(chosen), result.official))}
           >
             {t.importSave(chosen.length)}
           </button>

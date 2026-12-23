@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { format, getStats, groupCourses, simulate } from '../lib/grades'
+import { format, getStats, groupCourses, judaicPercent, readPercent, simulate } from '../lib/grades'
 import { errorText, useLanguage } from '../lib/i18n'
 import { celebrate, prefersStill } from '../lib/motion'
 import { loadCourses, storeCourses, useSaved } from '../lib/storage'
@@ -29,6 +29,8 @@ export default function Dashboard({ userId }) {
   // null outside a simulation, otherwise { [course id]: typed grade }
   const [possible, setPossible] = useState(null)
   const [target, setTarget] = useSaved('target')
+  // Not the same for every student, so it is kept under the user it belongs to.
+  const [percent, setPercent] = useSaved(`judaic-percent-${userId}`)
   const ring = useRef(null)
 
   const refresh = useCallback(async () => {
@@ -92,7 +94,9 @@ export default function Dashboard({ userId }) {
     }
   }
 
-  const finishImport = async ({ added, updated }) => {
+  const finishImport = async ({ added, updated }, official) => {
+    const found = judaicPercent(official)
+    if (found !== null) setPercent(String(found))
     setDialog(null)
     setChosenYear(null)
     setMessage({ text: (texts) => texts.imported(added, updated) })
@@ -177,8 +181,9 @@ export default function Dashboard({ userId }) {
     )
   }
 
-  const stats = getStats(courses)
-  const simulatedStats = possible && getStats(simulate(courses, possible))
+  const share = readPercent(percent)
+  const stats = getStats(courses, share)
+  const simulatedStats = possible && getStats(simulate(courses, possible), share)
   // Rows appear one after the other, across semesters.
   const offsets = semesters.map((_, i) => semesters.slice(0, i).reduce((sum, [, list]) => sum + list.length, 0))
 
@@ -188,7 +193,7 @@ export default function Dashboard({ userId }) {
         <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-8 sm:pb-12">
           {header}
           <div className="mt-2 grid items-center gap-8 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-14">
-            <Averages stats={stats} simulated={simulatedStats} target={Number(target)} ringRef={ring} />
+            <Averages stats={stats} simulated={simulatedStats} target={Number(target)} percent={percent} onPercent={setPercent} ringRef={ring} />
             <div className="min-w-0">
               <div role="group" aria-label={t.years} className="mb-6 flex gap-2 overflow-x-auto p-1">
                 {years.map(([name]) => (

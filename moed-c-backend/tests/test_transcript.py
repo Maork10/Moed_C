@@ -19,7 +19,16 @@ def test_reads_every_kind_of_row(transcript_pdf):
         ("2024-2025", "Spring", "Linear Algebra", 2.5, "0"),
         ("2025-2026", "Spring", "Operating Systems", 4.0, ""),
     ]
-    assert result["official"] == {"credits": 8.5, "degree_average": 70.0, "academic_average": 67.5}
+    assert result["official"] == {
+        "credits": 8.5, "degree_average": 70.0, "academic_average": 67.5,
+        "judaic_percent": 27.0, "judaic_average": 80.0,
+    }
+
+
+def test_a_transcript_without_judaic_studies_gives_no_share():
+    rows = [HEADER, ["Fall", "1", "Calculus", "6", "5", "90"]]
+    official = parse_transcript(make_pdf(["Academic year: 2024-2025", rows, "Academic average: 90.00"]))["official"]
+    assert (official["academic_average"], official["judaic_percent"], official["judaic_average"]) == (90.0, None, None)
 
 
 def test_reports_rows_it_cannot_read(transcript_pdf):
