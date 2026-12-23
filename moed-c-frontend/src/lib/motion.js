@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Follows `target` smoothly. Returns null while the target is null. */
 export function useAnimatedNumber(target, duration = 700) {

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Auth from './components/Auth'
 import Dashboard from './components/Dashboard'
 import { LanguageContext, texts } from './lib/i18n'
-import { load, store } from './lib/storage'
+import { api } from './lib/api'
+import { forgetCourses, load, store } from './lib/storage'
 import { supabase } from './lib/supabase'
 
 const firstLanguage = () => {
@@ -24,9 +25,16 @@ export default function App() {
   }, [lang])
 
   useEffect(() => {
+    api.wake()
+  }, [])
+
+  useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') setIsRecovering(true)
-      if (event === 'SIGNED_OUT') setIsRecovering(false)
+      if (event === 'SIGNED_OUT') {
+        setIsRecovering(false)
+        forgetCourses()
+      }
       setUserId(session?.user.id ?? null)
     })
     return () => data.subscription.unsubscribe()
@@ -38,7 +46,7 @@ export default function App() {
   )
 
   let screen = null
-  if (userId && !isRecovering) screen = <Dashboard key={userId} />
+  if (userId && !isRecovering) screen = <Dashboard key={userId} userId={userId} />
   else if (userId !== undefined) {
     screen = <Auth key={isRecovering} isRecovering={isRecovering} onRecovered={() => setIsRecovering(false)} />
   }

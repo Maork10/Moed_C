@@ -11,14 +11,14 @@ COURSE = {"course_name": "Calculus", "grade": "90", "credits": 5, "semester": "F
 
 
 def names(client):
-    return [c["course_name"] for c in client.get("/courses/").json()]
+    return [c["course_name"] for c in client.get("/api/courses/").json()]
 
 
 def test_add_edit_delete(client, sign_in):
     sign_in("A")
-    created = client.post("/courses/", json=COURSE)
+    created = client.post("/api/courses/", json=COURSE)
     assert created.status_code == 201
-    url = f"/courses/{created.json()['id']}"
+    url = f"/api/courses/{created.json()['id']}"
     edited = client.put(url, json={"grade": 95.5, "semester": "Spring"}).json()
     assert (edited["grade"], edited["semester"], edited["credits"]) == ("95.5", "Spring", 5)
     assert client.delete(url).status_code == 204
@@ -27,7 +27,7 @@ def test_add_edit_delete(client, sign_in):
 
 def test_users_cannot_touch_each_other(client, sign_in):
     sign_in("A")
-    url = f"/courses/{client.post('/courses/', json=COURSE).json()['id']}"
+    url = f"/api/courses/{client.post('/api/courses/', json=COURSE).json()['id']}"
     sign_in("B")
     assert names(client) == []
     assert client.put(url, json={"grade": "0"}).status_code == 404
@@ -36,10 +36,10 @@ def test_users_cannot_touch_each_other(client, sign_in):
 
 def test_owner_and_id_cannot_be_changed(client, sign_in):
     sign_in("A")
-    url = f"/courses/{client.post('/courses/', json=COURSE).json()['id']}"
+    url = f"/api/courses/{client.post('/api/courses/', json=COURSE).json()['id']}"
     assert client.put(url, json={"user_id": "B"}).status_code == 422
     assert client.put(url, json={"id": 99}).status_code == 422
-    assert client.post("/courses/", json=COURSE | {"user_id": "B"}).status_code == 422
+    assert client.post("/api/courses/", json=COURSE | {"user_id": "B"}).status_code == 422
     assert names(client) == ["Calculus"]
 
 
@@ -53,8 +53,8 @@ def test_owner_and_id_cannot_be_changed(client, sign_in):
 )
 def test_refuses_bad_values(client, sign_in, change):
     sign_in("A")
-    assert client.post("/courses/", json=COURSE | change).status_code == 422
-    url = f"/courses/{client.post('/courses/', json=COURSE).json()['id']}"
+    assert client.post("/api/courses/", json=COURSE | change).status_code == 422
+    url = f"/api/courses/{client.post('/api/courses/', json=COURSE).json()['id']}"
     assert client.put(url, json=change).status_code == 422
 
 
@@ -63,16 +63,16 @@ def test_rows_from_the_first_version_still_load(client, sign_in, session_factory
         db.add(Course(user_id="A", course_name="Old", grade="None", credits=None, semester="Autumn", year=None))
         db.commit()
     sign_in("A")
-    assert client.get("/courses/").json()[0]["semester"] == "Autumn"
+    assert client.get("/api/courses/").json()[0]["semester"] == "Autumn"
 
 
 def test_import_keeps_other_courses(client, sign_in):
     sign_in("A")
-    client.post("/courses/", json=COURSE | {"course_name": "Added by hand"})
-    client.post("/courses/", json=COURSE | {"is_included": False})
-    client.post("/courses/", json=COURSE | {"course_name": "Graded"})
+    client.post("/api/courses/", json=COURSE | {"course_name": "Added by hand"})
+    client.post("/api/courses/", json=COURSE | {"is_included": False})
+    client.post("/api/courses/", json=COURSE | {"course_name": "Graded"})
     result = client.post(
-        "/transcript/import",
+        "/api/transcript/import",
         json={"courses": [
             COURSE | {"course_name": "CALCULUS", "grade": "97"},
             COURSE | {"course_name": "Graded", "grade": ""},
@@ -81,7 +81,7 @@ def test_import_keeps_other_courses(client, sign_in):
         ]},
     )
     assert result.json() == {"added": 2, "updated": 2}
-    saved = {(c["course_name"], c["semester"]): c for c in client.get("/courses/").json()}
+    saved = {(c["course_name"], c["semester"]): c for c in client.get("/api/courses/").json()}
     assert len(saved) == 5
     assert saved["Calculus", "Fall"]["grade"] == "97"
     assert saved["Calculus", "Fall"]["is_included"] is False
@@ -90,16 +90,16 @@ def test_import_keeps_other_courses(client, sign_in):
 
 def test_preview_saves_nothing(client, sign_in, transcript_pdf):
     sign_in("A")
-    result = client.post("/transcript/preview", files={"file": ("t.pdf", transcript_pdf)})
+    result = client.post("/api/transcript/preview", files={"file": ("t.pdf", transcript_pdf)})
     assert result.status_code == 200 and len(result.json()["courses"]) == 6
     assert names(client) == []
 
 
 def test_preview_refuses_bad_files(client, sign_in):
     sign_in("A")
-    bad = client.post("/transcript/preview", files={"file": ("t.pdf", b"hello")})
+    bad = client.post("/api/transcript/preview", files={"file": ("t.pdf", b"hello")})
     assert (bad.status_code, bad.json()["detail"]) == (422, "not_a_pdf")
-    big = client.post("/transcript/preview", files={"file": ("t.pdf", b"%PDF" + b"0" * 5 * 1024 * 1024)})
+    big = client.post("/api/transcript/preview", files={"file": ("t.pdf", b"%PDF" + b"0" * 4 * 1024 * 1024)})
     assert big.status_code == 413
 
 
@@ -125,17 +125,19 @@ def test_token_checks(client, monkeypatch, key, change, status):
     monkeypatch.setattr(auth.jwks_client, "get_signing_key_from_jwt", lambda token: Signing)
     claims = {k: v for k, v in ({"exp": time.time() + 60} | CLAIMS | change).items() if v is not None}
     token = jwt.encode(claims, key, algorithm="ES256")
-    assert client.get("/courses/", headers={"Authorization": f"Bearer {token}"}).status_code == status
+    assert client.get("/api/courses/", headers={"Authorization": f"Bearer {token}"}).status_code == status
 
 
 def test_token_is_required(client):
-    assert client.get("/courses/").status_code == 401
-    assert client.get("/courses/", headers={"Authorization": "Bearer junk"}).status_code == 401
+    assert client.get("/api/courses/").status_code == 401
+    assert client.get("/api/courses/", headers={"Authorization": "Bearer junk"}).status_code == 401
 
 
-def test_only_our_site_may_call_the_api(client):
-    def allowed(origin):
-        return client.get("/health", headers={"Origin": origin}).headers.get("access-control-allow-origin")
+def test_other_sites_cannot_read_the_answers(client):
+    answer = client.get("/api/health", headers={"Origin": "https://evil.example"})
+    assert answer.status_code == 200
+    assert "access-control-allow-origin" not in answer.headers
 
-    assert allowed("https://moed-c.vercel.app") == "https://moed-c.vercel.app"
-    assert allowed("https://evil.example") is None
+
+def test_every_route_is_where_vercel_sends_requests(client):
+    assert all(path.startswith("/api/") for path in client.get("/openapi.json").json()["paths"])

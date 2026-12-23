@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://moed-c.onrender.com'
+const API_URL = '/api'
 
 const FILE_ERRORS = ['not_a_pdf', 'unreadable', 'no_courses', 'too_many_pages', 'too_large']
 
@@ -30,11 +30,15 @@ async function request(path, { method = 'GET', json, form } = {}) {
   const body = await response.json().catch(() => null)
   if (response.ok) return body
   if (response.status === 401) throw new ApiError('signed_out')
+  // Vercel answers this by itself for a very large file.
+  if (response.status === 413) throw new ApiError('too_large')
   if (FILE_ERRORS.includes(body?.detail)) throw new ApiError(body.detail)
   throw new ApiError(response.status === 422 ? 'invalid' : 'server')
 }
 
 export const api = {
+  /** The server stops when nobody uses it. Called as soon as the site opens. */
+  wake: () => fetch(`${API_URL}/health`).catch(() => {}),
   list: () => request('/courses/'),
   add: (course) => request('/courses/', { method: 'POST', json: course }),
   update: (id, changes) => request(`/courses/${id}`, { method: 'PUT', json: changes }),

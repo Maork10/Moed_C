@@ -67,7 +67,7 @@ export default function CourseForm({ course, defaultYear, onSave, onDelete, onCl
           </label>
           <label className="label">
             {t.semester}
-            <select {...field('semester')}>
+            <select {...field('semester')} className="field px-1">
               {SEMESTERS.map((semester) => <option key={semester} value={semester}>{t.semesters[semester]}</option>)}
             </select>
           </label>

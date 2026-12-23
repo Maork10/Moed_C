@@ -3,6 +3,8 @@ import os
 import sys
 from pathlib import Path
 
+# The settings of this computer (.env) must not change the results.
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["JWKS_URL"] = "https://example.supabase.co/auth/v1/.well-known/jwks.json"
 sys.path.insert(0, str(Path(__file__).parent.parent))

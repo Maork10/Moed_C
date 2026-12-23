@@ -11,7 +11,7 @@ Read `README.md` for what the site does and how to run it.
 - A grade is stored as text: a number from 0 to 100, `B` for a pass, or empty when there is no grade yet. 0 is a real grade.
 - Averages are computed only in `src/lib/grades.js`.
 - Every text shown to the user is in `src/lib/i18n.js`, in both Hebrew and English. Use logical Tailwind classes (`ms-`, `me-`, `text-start`) so that both directions work.
-- API calls go through `src/lib/api.js`.
+- API calls go through `src/lib/api.js`. API routes are on `router` in `main.py`, because Vercel only sends it `/api/...`.
 - Add a test for each change to grades, the import or access rules.
 
 ## Design

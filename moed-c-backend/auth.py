@@ -18,7 +18,8 @@ JWKS_SUFFIX = "/.well-known/jwks.json"
 # Supabase signs its tokens with the auth URL as issuer: the JWKS URL without its suffix.
 ISSUER = JWKS_URL.removesuffix(JWKS_SUFFIX) if JWKS_URL.endswith(JWKS_SUFFIX) else None
 
-jwks_client = PyJWKClient(JWKS_URL)
+# A token signed with a new key makes the client fetch the keys again before the hour ends.
+jwks_client = PyJWKClient(JWKS_URL, lifespan=3600)
 bearer = HTTPBearer(auto_error=False)
 
 

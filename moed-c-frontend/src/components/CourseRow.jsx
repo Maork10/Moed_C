@@ -29,7 +29,7 @@ function Mark({ grade, delay }) {
   )
 }
 
-export default function CourseRow({ course, index, isSimulating, simulatedGrade, onSimulate, onEdit, onToggle }) {
+export default function CourseRow({ course, index, isSimulating, isLocked, simulatedGrade, onSimulate, onEdit, onToggle }) {
   const { t } = useLanguage()
   const grade = readGrade(course.grade)
   const typed = readGrade(simulatedGrade)
@@ -41,7 +41,7 @@ export default function CourseRow({ course, index, isSimulating, simulatedGrade,
       {!isSimulating && (
         <label className="-ms-2 grid h-11 w-9 shrink-0 cursor-pointer place-items-center">
           <input
-            type="checkbox" checked={included} onChange={onToggle} title={t.include}
+            type="checkbox" checked={included} disabled={isLocked} onChange={onToggle} title={t.include}
             aria-label={`${t.include}: ${course.course_name}`} className="h-5 w-5 cursor-pointer accent-violet"
           />
         </label>
@@ -67,7 +67,7 @@ export default function CourseRow({ course, index, isSimulating, simulatedGrade,
             ${isValidGrade(simulatedGrade) ? '' : 'border-pen'} ${simulatedGrade && isValidGrade(simulatedGrade) ? 'border-night bg-marker' : ''}`}
         />
       ) : (
-        <button type="button" onClick={onEdit} aria-label={`${t.edit}: ${course.course_name}`} className="btn shrink-0 px-3 text-sm text-violet hover:bg-line">
+        <button type="button" disabled={isLocked} onClick={onEdit} aria-label={`${t.edit}: ${course.course_name}`} className="btn shrink-0 px-3 text-sm text-violet hover:bg-line">
           {t.edit}
         </button>
       )}

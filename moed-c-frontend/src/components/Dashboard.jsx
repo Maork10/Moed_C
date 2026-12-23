@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { format, getStats, groupCourses, simulate } from '../lib/grades'
 import { errorText, useLanguage } from '../lib/i18n'
-import { celebrate } from '../lib/motion'
-import { useSaved } from '../lib/storage'
+import { celebrate, prefersStill } from '../lib/motion'
+import { loadCourses, storeCourses, useSaved } from '../lib/storage'
 import { supabase } from '../lib/supabase'
 import CourseForm from './CourseForm'
 import CourseRow from './CourseRow'
@@ -14,14 +14,17 @@ import { Averages, Goal } from './Summary'
 
 const WAKE_DELAY = 4000
 
-export default function Dashboard() {
+export default function Dashboard({ userId }) {
   const { t, toggle } = useLanguage()
-  const [courses, setCourses] = useState(null)
+  const [courses, setCourses] = useState(() => loadCourses(userId))
+  // False while the courses are the ones kept in the browser: they can be read, not changed.
+  const [isFresh, setIsFresh] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const [isSlow, setIsSlow] = useState(false)
   const [chosenYear, setChosenYear] = useState(null)
   // null, 'import', 'new' or the course being edited
   const [dialog, setDialog] = useState(null)
+  // `text` is a function of the texts, so that the message follows a change of language.
   const [message, setMessage] = useState(null)
   // null outside a simulation, otherwise { [course id]: typed grade }
   const [possible, setPossible] = useState(null)
@@ -31,6 +34,7 @@ export default function Dashboard() {
   const refresh = useCallback(async () => {
     try {
       setCourses(await api.list())
+      setIsFresh(true)
       setLoadError(null)
     } catch (error) {
       if (error.code === 'signed_out') supabase.auth.signOut({ scope: 'local' })
@@ -39,16 +43,25 @@ export default function Dashboard() {
   }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set once the server answers
     refresh()
   }, [refresh])
 
-  const isLoading = courses === null && !loadError
+  useEffect(() => {
+    if (isFresh) storeCourses(userId, courses)
+  }, [isFresh, courses, userId])
+
+  const isLoading = !isFresh && !loadError
   useEffect(() => {
     if (!isLoading) return
     const timer = setTimeout(() => setIsSlow(true), WAKE_DELAY)
     return () => clearTimeout(timer)
   }, [isLoading])
+
+  const retry = () => {
+    setLoadError(null)
+    setIsSlow(false)
+    refresh()
+  }
 
   const replace = (saved) => setCourses((all) => all.map((c) => (c.id === saved.id ? saved : c)))
 
@@ -75,14 +88,14 @@ export default function Dashboard() {
       await api.update(course.id, { is_included: next.is_included })
     } catch (error) {
       replace(course)
-      setMessage({ isError: true, text: errorText(t, error) })
+      setMessage({ isError: true, text: (texts) => errorText(texts, error) })
     }
   }
 
   const finishImport = async ({ added, updated }) => {
     setDialog(null)
     setChosenYear(null)
-    setMessage({ text: t.imported(added, updated) })
+    setMessage({ text: (texts) => texts.imported(added, updated) })
     await refresh()
     celebrate(ring.current)
   }
@@ -97,7 +110,7 @@ export default function Dashboard() {
 
   const showCourse = (id) => {
     const row = document.getElementById(`course-${id}`)
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    row.scrollIntoView({ block: 'center', behavior: prefersStill() ? 'auto' : 'smooth' })
     row.classList.remove('rise', 'flash')
     // Reading the size restarts the animation when the same course is picked twice.
     void row.offsetWidth
@@ -149,7 +162,7 @@ export default function Dashboard() {
           {courses === null && loadError && (
             <>
               <p role="alert" className="mb-6 text-lg">{errorText(t, loadError)}</p>
-              <button type="button" className="btn-marker mx-auto" onClick={() => { setLoadError(null); setIsSlow(false); refresh() }}>{t.retry}</button>
+              <button type="button" className="btn-marker mx-auto" onClick={retry}>{t.retry}</button>
             </>
           )}
           {isLoading && (
@@ -196,9 +209,16 @@ export default function Dashboard() {
       <div className="squared">
         <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 pb-20 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
           <main className="min-w-0">
+            {!isFresh && isSlow && !loadError && <p role="status" className="rise mb-4 rounded-3xl bg-line px-5 py-3 font-medium">{t.wakingSaved}</p>}
+            {loadError && (
+              <div role="alert" className="rise mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-line px-5 py-3 font-medium">
+                {errorText(t, loadError)}
+                <button type="button" className="btn-primary" onClick={retry}>{t.retry}</button>
+              </div>
+            )}
             {message && (
               <p role={message.isError ? 'alert' : 'status'} className={`rise mb-4 flex items-center justify-between rounded-full ps-5 font-medium ${message.isError ? 'bg-pen text-white' : 'bg-line'}`}>
-                {message.text}
+                {message.text(t)}
                 <button type="button" onClick={() => setMessage(null)} aria-label={t.close} className="btn text-xl">×</button>
               </p>
             )}
@@ -212,8 +232,8 @@ export default function Dashboard() {
               ) : (
                 <>
                   <button type="button" className="btn-marker" onClick={() => setPossible({})}>{t.simulateStart}</button>
-                  <button type="button" className="btn-plain" onClick={() => setDialog('import')}>{t.upload}</button>
-                  <button type="button" className="btn-plain" onClick={() => setDialog('new')}>{t.add}</button>
+                  <button type="button" className="btn-plain" disabled={!isFresh} onClick={() => setDialog('import')}>{t.upload}</button>
+                  <button type="button" className="btn-plain" disabled={!isFresh} onClick={() => setDialog('new')}>{t.add}</button>
                 </>
               )}
             </div>
@@ -240,7 +260,7 @@ export default function Dashboard() {
                   <ul className="divide-y divide-line">
                     {list.map((course, i) => (
                       <CourseRow
-                        key={course.id} course={course} index={offsets[group] + i} isSimulating={Boolean(possible)}
+                        key={course.id} course={course} index={offsets[group] + i} isSimulating={Boolean(possible)} isLocked={!isFresh}
                         simulatedGrade={possible?.[course.id] ?? ''} onSimulate={(value) => simulateGrade(course.id, value)}
                         onEdit={() => setDialog(course)} onToggle={() => toggleCourse(course)}
                       />

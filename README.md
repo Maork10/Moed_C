@@ -13,7 +13,7 @@ Moed C helps students follow their courses, credits and average.
 | Part | Folder | Tools | Hosted on |
 | --- | --- | --- | --- |
 | Site | `moed-c-frontend` | React, Vite, Tailwind CSS | Vercel |
-| API | `moed-c-backend` | FastAPI, SQLAlchemy, pdfplumber | Render |
+| API | `moed-c-backend` | FastAPI, SQLAlchemy, pdfplumber | Vercel, under `/api` |
 | Accounts and data | | Supabase (Auth and PostgreSQL) | Supabase |
 
 ## Run it locally
@@ -41,10 +41,21 @@ On Windows, once both `.env` files exist, `lancer.cmd` installs what is missing,
 
 ## Putting it online
 
-Deploy the API and the site together: the old site cannot import transcripts with the new API, and the reverse.
+`vercel.json` puts the site and the API in one Vercel project, at one address, with [Vercel Services](https://vercel.com/docs/services) (in beta). They are always deployed together. Render is no longer used.
 
-- Render: `DATABASE_URL`, `JWKS_URL`, and `ALLOWED_ORIGINS` if the site address is not `https://moed-c.vercel.app`. `GROQ_API_KEY` is no longer used.
-- Supabase: add the site address to the allowed redirect URLs, so that the password reset link works.
-- The `courses` table is unchanged. No migration is needed.
+In the settings of the Vercel project:
+
+1. **Root Directory:** the root of the repository, not `moed-c-frontend`. Otherwise `vercel.json` is ignored and there is no API.
+2. **Environment variables**, for Production and Preview:
+   - `DATABASE_URL`: in Supabase, Connect, "Transaction pooler" (port 6543). The direct address does not suit Vercel.
+   - `JWKS_URL`: `https://YOUR-PROJECT.supabase.co/auth/v1/.well-known/jwks.json`
+   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`: already used by the site.
+3. **Function region:** the region of the Supabase project, or the nearest one. Each request makes 4 or 5 exchanges between them.
+
+In Supabase, add the site address to the allowed redirect URLs, so that the password reset link works. The `courses` table is unchanged. No migration is needed.
+
+Try it first in a second Vercel project: changing the Root Directory of the current one, before this version is on `master`, would break its next deployment. The trial uses the same database as the real site if `DATABASE_URL` is the same. Once the real site works, delete the Render service.
+
+The API stops when nobody uses it, and starts again at the next visit. The site calls it as soon as it opens, and meanwhile shows the last courses, kept in the browser until the student signs out.
 
 Never commit a `.env` file or a real transcript.

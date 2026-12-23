@@ -17,6 +17,19 @@ export function store(key, value) {
   }
 }
 
+/** The last courses received, shown while the server wakes up. They belong to one user. */
+export function loadCourses(userId) {
+  try {
+    const saved = JSON.parse(load('courses'))
+    return saved.userId === userId && saved.courses.length > 0 ? saved.courses : null
+  } catch {
+    return null
+  }
+}
+
+export const storeCourses = (userId, courses) => store('courses', JSON.stringify({ userId, courses }))
+export const forgetCourses = () => store('courses', '')
+
 export function useSaved(key) {
   const [value, setValue] = useState(() => load(key))
   return [value, (next) => { setValue(next); store(key, next) }]

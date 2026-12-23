@@ -8,6 +8,7 @@ __pycache__/
 .vscode/
 node_modules/
 dist/
+.vercel/
 
 # Personal data: never commit a real transcript or a local database
 *.pdf
