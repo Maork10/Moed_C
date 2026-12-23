@@ -88,6 +88,17 @@ def test_import_keeps_other_courses(client, sign_in):
     assert saved["Graded", "Fall"]["grade"] == "90"
 
 
+def test_import_recognizes_decorated_names(client, sign_in):
+    sign_in("A")
+    for name in ("Digital Design\U0001F621", "Automata &Formal Languages\u2764\ufe0f", "Linear Algebra I", "C++"):
+        client.post("/api/courses/", json=COURSE | {"course_name": name})
+    names = ["Digital Design", "Automata & Formal Languages", "Linear Algebra II", "C#"]
+    result = client.post("/api/transcript/import", json={"courses": [COURSE | {"course_name": n} for n in names]})
+    assert result.json() == {"added": 2, "updated": 2}
+    saved = [c["course_name"] for c in client.get("/api/courses/").json()]
+    assert "Digital Design\U0001F621" in saved and "Digital Design" not in saved
+
+
 def test_preview_saves_nothing(client, sign_in, transcript_pdf):
     sign_in("A")
     result = client.post("/api/transcript/preview", files={"file": ("t.pdf", transcript_pdf)})

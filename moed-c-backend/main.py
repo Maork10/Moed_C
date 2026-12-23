@@ -1,3 +1,4 @@
+import unicodedata
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
@@ -29,8 +30,14 @@ def own_course(course_id: int, db: Session, user_id: str) -> Course:
     return course
 
 
+# Emoji, their skin tones, and the invisible characters that join them.
+DECORATION = {"So", "Sk", "Cf", "Mn"}
+
+
 def course_key(name, year, semester):
-    return (" ".join((name or "").split()).casefold(), year, semester)
+    """Students add emoji to names, and older imports lost some spaces: ignore both."""
+    letters = (c for c in name or "" if not c.isspace() and unicodedata.category(c) not in DECORATION)
+    return ("".join(letters).casefold(), year, semester)
 
 
 @router.get("/health")
