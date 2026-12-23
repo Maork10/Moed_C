@@ -7,6 +7,7 @@ Moed C helps students follow their courses, credits and average.
 - **Simulator:** type possible grades, such as a Moed B, and see the new average. Real grades do not change.
 - **Goal:** shows the average needed in the remaining credits to reach a target.
 - **Hebrew and English**, on phone and computer.
+- **On the home screen:** the site can be added to a phone from Safari or Chrome, and opens like an app. It still needs a connection.
 
 ## How it is built
 
