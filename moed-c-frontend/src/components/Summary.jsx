@@ -1,55 +1,63 @@
 import { useState } from 'react'
 import { format, formatCredits, neededAverage } from '../lib/grades'
 import { useLanguage } from '../lib/i18n'
-import { load, store } from '../lib/storage'
+import { useAnimatedNumber } from '../lib/motion'
+import { useSaved } from '../lib/storage'
+import Ring from './Ring'
 
-const useSaved = (key) => {
-  const [value, setValue] = useState(() => load(key))
-  return [value, (next) => { setValue(next); store(key, next) }]
-}
-
-export function Averages({ stats, simulated }) {
+export function Averages({ stats, simulated, target, ringRef }) {
   const { t } = useLanguage()
   const [total, setTotal] = useSaved('degree-credits')
   const shown = simulated ?? stats
+  const average = useAnimatedNumber(shown.average)
   const progress = Number(total) > 0 ? Math.min(100, (shown.earned / Number(total)) * 100) : 0
 
   return (
-    <section className="rounded-2xl bg-moed-indigo p-6 text-white">
-      <p className="text-violet-200">{simulated ? t.simulated : t.average}</p>
-      <p className="text-6xl font-bold tabular-nums tracking-tight" data-testid="average">{format(shown.average)}</p>
-      {simulated && <p className="mt-1 text-violet-200">{format(stats.average)} {t.now}</p>}
-      {shown.degreeAverage !== null && (
-        <p className="mt-4 border-t border-white/20 pt-4">
-          <span className="flex justify-between font-semibold">{t.degreeAverage} <span className="tabular-nums">{format(shown.degreeAverage)}</span></span>
-          <span className="text-sm text-violet-200">{t.degreeHint}</span>
-        </p>
-      )}
-      <div className="mt-4 border-t border-white/20 pt-4">
-        <p className="flex justify-between font-semibold">
-          {t.creditsEarned}
-          <span className="tabular-nums">{formatCredits(shown.earned)}{Number(total) > 0 && ` ${t.of} ${total}`}</span>
-        </p>
-        {Number(total) > 0 && (
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full rounded-full bg-emerald-400" style={{ width: `${progress}%` }} />
+    <section>
+      <div ref={ringRef}>
+        <Ring value={shown.average} goal={target} ghost={simulated && stats.average} isSimulated={Boolean(simulated)}>
+          <p className="text-sm font-medium text-lilac">{simulated ? t.simulated : t.average}</p>
+          <p className={`text-5xl font-extrabold tabular-nums tracking-tight transition-colors ${simulated ? 'text-marker' : 'text-white'}`}>
+            <span aria-hidden="true">{format(average)}</span>
+            <span className="sr-only" data-testid="average">{format(shown.average)}</span>
+          </p>
+          {simulated && <p className="text-sm text-lilac"><span className="tabular-nums">{format(stats.average)}</span> {t.now}</p>}
+        </Ring>
+      </div>
+
+      <dl className="mx-auto mt-4 max-w-sm space-y-4">
+        {shown.degreeAverage !== null && (
+          <div className="flex items-end justify-between gap-4">
+            <dt className="font-semibold">{t.degreeAverage}<span className="block text-sm font-normal text-lilac">{t.degreeHint}</span></dt>
+            <dd className="text-2xl font-bold tabular-nums">{format(shown.degreeAverage)}</dd>
           </div>
         )}
-        <label className="mt-3 flex items-center justify-between gap-3 text-sm text-violet-200">
-          {t.degreeTotal}
-          <input
-            type="number" dir="ltr" min="1" max="400" value={total} onChange={(e) => setTotal(e.target.value)}
-            className="min-h-11 w-20 rounded-lg border border-white/30 bg-white/10 px-2 text-center text-white focus:outline-none focus:ring-2 focus:ring-white"
-          />
-        </label>
-      </div>
+        <div>
+          <div className="flex items-center justify-between gap-4">
+            <dt className="font-semibold">{t.creditsEarned}</dt>
+            <dd className="flex items-center gap-2 text-2xl font-bold tabular-nums">
+              {formatCredits(shown.earned)}
+              <span className="text-sm font-normal text-lilac">{t.of}</span>
+              <input
+                type="number" dir="ltr" min="1" max="400" placeholder="?" aria-label={t.degreeTotal} title={t.degreeTotal}
+                value={total} onChange={(e) => setTotal(e.target.value)}
+                className="h-11 w-20 rounded-xl border-2 border-lilac/50 bg-transparent text-center text-lg font-bold text-white placeholder:text-lilac focus:border-marker focus:outline-none"
+              />
+            </dd>
+          </div>
+          {progress > 0 && (
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-plum">
+              <div className="h-full rounded-full bg-lilac" style={{ width: `${progress}%`, transition: 'width 0.8s var(--glide)' }} />
+            </div>
+          )}
+        </div>
+      </dl>
     </section>
   )
 }
 
-export function Goal({ stats }) {
+export function Goal({ stats, target, onTarget }) {
   const { t } = useLanguage()
-  const [target, setTarget] = useSaved('target')
   // Starts from the courses without a grade, until the student types another number.
   const [typedCredits, setTypedCredits] = useState(null)
   const credits = typedCredits ?? (stats.pending ? formatCredits(stats.pending) : '')
@@ -66,19 +74,19 @@ export function Goal({ stats }) {
   }
 
   return (
-    <section className="card p-6">
-      <h2 className="mb-3 text-lg font-bold text-moed-indigo">{t.goal}</h2>
+    <section className="rounded-3xl bg-marker p-6">
+      <h2 className="text-2xl font-extrabold">{t.goal}</h2>
+      <p role="status" className="mb-4 mt-1 text-lg font-medium leading-snug">{message}</p>
       <div className="grid grid-cols-2 items-end gap-3">
-        <label className="label">
+        <label className="label text-night">
           {t.goalTarget}
-          <input type="number" dir="ltr" min="0" max="100" step="any" className="field" value={target} onChange={(e) => setTarget(e.target.value)} />
+          <input type="number" dir="ltr" min="0" max="100" step="any" className="field border-night font-bold" value={target} onChange={(e) => onTarget(e.target.value)} />
         </label>
-        <label className="label">
+        <label className="label text-night">
           {t.goalCredits}
-          <input type="number" dir="ltr" min="0" step="any" className="field" value={credits} onChange={(e) => setTypedCredits(e.target.value)} />
+          <input type="number" dir="ltr" min="0" step="any" className="field border-night font-bold" value={credits} onChange={(e) => setTypedCredits(e.target.value)} />
         </label>
       </div>
-      <p role="status" className="mt-3 text-sm">{message}</p>
     </section>
   )
 }

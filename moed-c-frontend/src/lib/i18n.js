@@ -2,6 +2,9 @@ import { createContext, useContext } from 'react'
 
 const en = {
   switchTo: 'עברית',
+  moeds: ['Moed A', 'Moed B', 'Moed C'],
+  slide: 'Slide to a possible grade', years: 'Academic year', yearAverage: 'Year average',
+  chartHelp: 'Each block is a course: the wider, the more credits; the taller, the better the grade.',
   tagline: 'Your courses, credits and average in one place.',
   email: 'Email', password: 'Password', newPassword: 'New password', passwordHint: 'At least 8 characters',
   signIn: 'Sign in', signUp: 'Create account', signOut: 'Sign out',
@@ -14,7 +17,7 @@ const en = {
   now: 'now', simulated: 'Simulated average',
   upload: 'Import transcript', add: 'Add a course',
   simulateStart: 'Simulate grades', simulateStop: 'End simulation', simulateReset: 'Clear',
-  simulateHelp: 'Type possible grades to see the effect on your average. Your real grades do not change.',
+  simulateHelp: 'Slide or type possible grades and watch your average move. Your real grades do not change.',
   possible: 'Possible grade',
   goal: 'Goal', goalTarget: 'Target average', goalCredits: 'Credits still to be graded',
   goalNeed: (n) => `You need an average of ${n} in those credits.`,
@@ -52,6 +55,9 @@ const en = {
 
 const he = {
   switchTo: 'English',
+  moeds: ['מועד א׳', 'מועד ב׳', 'מועד ג׳'],
+  slide: 'החלקה לציון אפשרי', years: 'שנה אקדמית', yearAverage: 'ממוצע שנתי',
+  chartHelp: 'כל עמודה היא קורס: רחבה יותר, יותר נ״ז. גבוהה יותר, ציון טוב יותר.',
   tagline: 'הקורסים, נקודות הזכות והממוצע שלך במקום אחד.',
   email: 'אימייל', password: 'סיסמה', newPassword: 'סיסמה חדשה', passwordHint: 'לפחות 8 תווים',
   signIn: 'התחברות', signUp: 'יצירת חשבון', signOut: 'התנתקות',
@@ -64,7 +70,7 @@ const he = {
   now: 'כרגע', simulated: 'ממוצע בסימולציה',
   upload: 'ייבוא גיליון ציונים', add: 'הוספת קורס',
   simulateStart: 'סימולציית ציונים', simulateStop: 'סיום סימולציה', simulateReset: 'ניקוי',
-  simulateHelp: 'אפשר להקליד ציונים אפשריים ולראות את ההשפעה על הממוצע. הציונים האמיתיים לא משתנים.',
+  simulateHelp: 'אפשר להחליק או להקליד ציונים אפשריים ולראות איך הממוצע זז. הציונים האמיתיים לא משתנים.',
   possible: 'ציון אפשרי',
   goal: 'יעד', goalTarget: 'ממוצע רצוי', goalCredits: 'נ״ז שעוד יקבלו ציון',
   goalNeed: (n) => `דרוש ממוצע של ${n} בנקודות האלה.`,

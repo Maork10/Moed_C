@@ -13,3 +13,10 @@ Read `README.md` for what the site does and how to run it.
 - Every text shown to the user is in `src/lib/i18n.js`, in both Hebrew and English. Use logical Tailwind classes (`ms-`, `me-`, `text-start`) so that both directions work.
 - API calls go through `src/lib/api.js`.
 - Add a test for each change to grades, the import or access rules.
+
+## Design
+
+- The look is an exam notebook: squared paper, the student's highlighter, the teacher's red pen. Colors are named in `tailwind.config.js`.
+- `marker` (highlighter) means something simulated, aimed at or excellent. `pen` (red) means a failure or an error. `lilac` is real grades on the dark ground.
+- The C of the logo is also the average gauge (`Ring.jsx`). In `Skyline.jsx`, the width of a block is its credits and the height its grade.
+- Animations must keep the content readable without them, and are off under `prefers-reduced-motion`.

@@ -50,8 +50,8 @@ export default function ImportDialog({ onImported, onClose }) {
     <Modal title={t.importTitle} onClose={onClose}>
       {!result && (
         <>
-          <p className="mb-4 text-slate-600">{t.importText}</p>
-          <label className={`btn-primary w-full cursor-pointer focus-within:ring-2 focus-within:ring-violet-300 ${isBusy ? 'pointer-events-none opacity-50' : ''}`}>
+          <p className="mb-4 text-night/75">{t.importText}</p>
+          <label className={`btn-primary w-full cursor-pointer focus-within:ring-2 focus-within:ring-violet focus-within:ring-offset-2 ${isBusy ? 'pointer-events-none opacity-50' : ''}`}>
             {isBusy ? t.reading : t.choose}
             <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={isBusy} onChange={read} />
           </label>
@@ -60,21 +60,21 @@ export default function ImportDialog({ onImported, onClose }) {
       {result && (
         <>
           <p className="font-semibold">{t.found(result.courses.length)}</p>
-          <p className="mb-3 text-sm text-slate-600">{t.importReview}</p>
+          <p className="mb-3 text-sm text-night/75">{t.importReview}</p>
           {isDifferent && (
-            <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t.official(format(official), format(computed))}</p>
+            <p className="mb-3 rounded-xl bg-marker p-3 text-sm font-medium">{t.official(format(official), format(computed))}</p>
           )}
           {result.unread.length > 0 && (
-            <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t.unread} {result.unread.join(', ')}</p>
+            <p className="mb-3 rounded-xl bg-marker p-3 text-sm font-medium">{t.unread} {result.unread.join(', ')}</p>
           )}
-          <ul className="mb-4 max-h-[45dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+          <ul className="mb-4 max-h-[45dvh] divide-y divide-line overflow-y-auto rounded-xl border-2 border-line">
             {result.courses.map((course, index) => (
               <li key={index}>
                 <label className="flex cursor-pointer items-center gap-3 px-3 py-2">
-                  <input type="checkbox" className="h-5 w-5 shrink-0 accent-moed-indigo" checked={!skipped.has(index)} onChange={() => flip(index)} />
+                  <input type="checkbox" className="h-5 w-5 shrink-0 accent-violet" checked={!skipped.has(index)} onChange={() => flip(index)} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium"><bdi>{course.course_name}</bdi></span>
-                    <span className="text-xs text-slate-600">
+                    <span className="text-xs text-night/75">
                       <bdi>{course.year}</bdi>, {t.semesters[course.semester]}, {formatCredits(course.credits)} {t.credits}
                     </span>
                   </span>
@@ -91,7 +91,7 @@ export default function ImportDialog({ onImported, onClose }) {
           </button>
         </>
       )}
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{errorText(t, error)}</p>}
+      {error && <p role="alert" className="mt-4 error">{errorText(t, error)}</p>}
     </Modal>
   )
 }

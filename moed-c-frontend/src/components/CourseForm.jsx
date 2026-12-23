@@ -76,7 +76,7 @@ export default function CourseForm({ course, defaultYear, onSave, onDelete, onCl
             <input type="text" dir="ltr" required placeholder="2025-2026" {...field('year')} />
           </label>
         </div>
-        {error && <p role="alert" className="text-sm text-red-700">{errorText(t, error)}</p>}
+        {error && <p role="alert" className="error">{errorText(t, error)}</p>}
         <div className="flex flex-wrap gap-3 pt-2">
           <button type="submit" disabled={isBusy} className="btn-primary flex-1">{t.save}</button>
           {course && (

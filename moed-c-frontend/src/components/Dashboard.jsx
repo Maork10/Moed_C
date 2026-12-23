@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { format, getStats, groupCourses, simulate } from '../lib/grades'
 import { errorText, useLanguage } from '../lib/i18n'
+import { celebrate } from '../lib/motion'
+import { useSaved } from '../lib/storage'
 import { supabase } from '../lib/supabase'
 import CourseForm from './CourseForm'
 import CourseRow from './CourseRow'
 import ImportDialog from './ImportDialog'
+import { Logo, Spinner } from './Ring'
+import Skyline from './Skyline'
 import { Averages, Goal } from './Summary'
 
 const WAKE_DELAY = 4000
@@ -21,6 +25,8 @@ export default function Dashboard() {
   const [message, setMessage] = useState(null)
   // null outside a simulation, otherwise { [course id]: typed grade }
   const [possible, setPossible] = useState(null)
+  const [target, setTarget] = useSaved('target')
+  const ring = useRef(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -78,73 +84,126 @@ export default function Dashboard() {
     setChosenYear(null)
     setMessage({ text: t.imported(added, updated) })
     await refresh()
+    celebrate(ring.current)
   }
 
+  // Reaching the target in a simulation is worth a little party.
+  const simulateGrade = (id, value) => {
+    const next = { ...possible, [id]: value }
+    const reached = (grades) => getStats(simulate(courses, grades)).average >= Number(target)
+    if (Number(target) > 0 && !reached(possible) && reached(next)) celebrate(ring.current)
+    setPossible(next)
+  }
+
+  const showCourse = (id) => {
+    const row = document.getElementById(`course-${id}`)
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    row.classList.remove('rise', 'flash')
+    // Reading the size restarts the animation when the same course is picked twice.
+    void row.offsetWidth
+    row.classList.add('flash')
+  }
+
+  const years = groupCourses(courses ?? [])
+  const [year, semesters] = years.find(([name]) => name === chosenYear) ?? years[0] ?? ['', []]
+
+  const dialogs = (
+    <>
+      {dialog === 'import' && <ImportDialog onImported={finishImport} onClose={() => setDialog(null)} />}
+      {dialog && dialog !== 'import' && (
+        <CourseForm
+          course={dialog === 'new' ? null : dialog} defaultYear={year}
+          onSave={saveCourse} onDelete={deleteCourse} onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  )
+
   const header = (
-    <header className="mb-6 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <img src="/logo.png" alt="" width="40" height="40" className="rounded-xl" />
-        <h1 className="text-2xl font-bold text-moed-indigo">Moed C</h1>
-      </div>
-      <div className="flex gap-1 text-sm">
-        <button type="button" onClick={toggle} className="btn px-3 text-moed-card hover:bg-violet-100">{t.switchTo}</button>
-        <button type="button" onClick={() => supabase.auth.signOut()} className="btn px-3 text-slate-600 hover:bg-violet-100">{t.signOut}</button>
+    <header className="flex items-center justify-between gap-4 py-4">
+      <h1 className="flex items-center gap-2 text-2xl font-extrabold">
+        <Logo className="h-9 w-9 text-marker" /> Moed C
+      </h1>
+      <div className="-me-3 flex text-sm">
+        <button type="button" onClick={toggle} className="btn px-3 hover:bg-plum">{t.switchTo}</button>
+        <button type="button" onClick={() => supabase.auth.signOut()} className="btn px-3 text-lilac hover:bg-plum">{t.signOut}</button>
       </div>
     </header>
   )
 
-  if (courses === null) {
+  if (courses === null || courses.length === 0) {
     return (
-      <div className="mx-auto max-w-5xl p-4 sm:p-6">
-        {header}
-        <div className="card p-10 text-center">
-          {loadError ? (
-            <>
-              <p role="alert" className="mb-4">{errorText(t, loadError)}</p>
-              <button type="button" className="btn-primary" onClick={() => { setLoadError(null); setIsSlow(false); refresh() }}>{t.retry}</button>
-            </>
-          ) : (
-            <p role="status">{isSlow ? t.waking : t.loading}</p>
+      <div className="flex min-h-dvh flex-col bg-night text-white">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">{header}</div>
+        <main className="mx-auto grid w-full max-w-xl flex-1 place-content-center px-4 pb-24 text-center">
+          {courses !== null && (
+            <div className="rise">
+              <h2 className="text-4xl font-extrabold leading-tight sm:text-5xl">{t.emptyTitle}</h2>
+              <p className="mb-8 mt-4 text-lg text-lilac">{t.emptyText}</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button type="button" className="btn-marker" onClick={() => setDialog('import')}>{t.upload}</button>
+                <button type="button" className="btn border-2 border-lilac/50 hover:border-white" onClick={() => setDialog('new')}>{t.add}</button>
+              </div>
+            </div>
           )}
-        </div>
+          {courses === null && loadError && (
+            <>
+              <p role="alert" className="mb-6 text-lg">{errorText(t, loadError)}</p>
+              <button type="button" className="btn-marker mx-auto" onClick={() => { setLoadError(null); setIsSlow(false); refresh() }}>{t.retry}</button>
+            </>
+          )}
+          {isLoading && (
+            <>
+              <Spinner />
+              <p role="status" className="mt-6 text-lg text-lilac">{isSlow ? t.waking : t.loading}</p>
+            </>
+          )}
+        </main>
+        {dialogs}
       </div>
     )
   }
 
   const stats = getStats(courses)
   const simulatedStats = possible && getStats(simulate(courses, possible))
-  const years = groupCourses(courses)
-  const [year, semesters] = years.find(([name]) => name === chosenYear) ?? years[0] ?? ['', []]
+  // Rows appear one after the other, across semesters.
+  const offsets = semesters.map((_, i) => semesters.slice(0, i).reduce((sum, [, list]) => sum + list.length, 0))
 
   return (
-    <div className="mx-auto max-w-5xl p-4 pb-16 sm:p-6">
-      {header}
-
-      {message && (
-        <p role={message.isError ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between rounded-xl ps-4 ${message.isError ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-900'}`}>
-          {message.text}
-          <button type="button" onClick={() => setMessage(null)} aria-label={t.close} className="btn text-xl">×</button>
-        </p>
-      )}
-
-      {courses.length === 0 ? (
-        <section className="card mx-auto max-w-lg p-8 text-center">
-          <h2 className="text-2xl font-bold text-moed-indigo">{t.emptyTitle}</h2>
-          <p className="mb-6 mt-2 text-slate-600">{t.emptyText}</p>
-          <div className="flex flex-col gap-3">
-            <button type="button" className="btn-primary" onClick={() => setDialog('import')}>{t.upload}</button>
-            <button type="button" className="btn-plain" onClick={() => setDialog('new')}>{t.add}</button>
+    <div className="min-h-dvh">
+      <div className="bg-night text-white">
+        <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-8 sm:pb-12">
+          {header}
+          <div className="mt-2 grid items-center gap-8 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-14">
+            <Averages stats={stats} simulated={simulatedStats} target={Number(target)} ringRef={ring} />
+            <div className="min-w-0">
+              <div role="group" aria-label={t.years} className="mb-6 flex gap-2 overflow-x-auto p-1">
+                {years.map(([name]) => (
+                  <button
+                    key={name} type="button" onClick={() => setChosenYear(name)} aria-pressed={name === year}
+                    className={`btn shrink-0 ${name === year ? 'bg-white text-night' : 'text-lilac hover:bg-plum'}`}
+                  >
+                    <bdi>{name || t.other}</bdi>
+                  </button>
+                ))}
+              </div>
+              <Skyline key={year} semesters={semesters} possible={possible} onPick={showCourse} />
+            </div>
           </div>
-        </section>
-      ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
-          <aside className="contents lg:sticky lg:top-6 lg:block lg:space-y-6">
-            <Averages stats={stats} simulated={simulatedStats} />
-            <div className="order-last lg:order-none"><Goal stats={stats} /></div>
-          </aside>
+        </div>
+      </div>
 
+      <div className="squared">
+        <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 pb-20 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
           <main className="min-w-0">
-            <div className="mb-4 flex flex-wrap gap-3">
+            {message && (
+              <p role={message.isError ? 'alert' : 'status'} className={`rise mb-4 flex items-center justify-between rounded-full ps-5 font-medium ${message.isError ? 'bg-pen text-white' : 'bg-line'}`}>
+                {message.text}
+                <button type="button" onClick={() => setMessage(null)} aria-label={t.close} className="btn text-xl">×</button>
+              </p>
+            )}
+
+            <div className="mb-6 flex flex-wrap gap-3">
               {possible ? (
                 <>
                   <button type="button" className="btn-primary" onClick={() => setPossible(null)}>{t.simulateStop}</button>
@@ -152,47 +211,37 @@ export default function Dashboard() {
                 </>
               ) : (
                 <>
-                  <button type="button" className="btn-primary" onClick={() => setPossible({})}>{t.simulateStart}</button>
+                  <button type="button" className="btn-marker" onClick={() => setPossible({})}>{t.simulateStart}</button>
                   <button type="button" className="btn-plain" onClick={() => setDialog('import')}>{t.upload}</button>
                   <button type="button" className="btn-plain" onClick={() => setDialog('new')}>{t.add}</button>
                 </>
               )}
             </div>
-            {possible && <p className="mb-4 text-sm text-slate-600">{t.simulateHelp}</p>}
-            {/* On a phone the averages scroll away while the student types. */}
             {possible && (
-              <p className="sticky top-2 z-10 mb-4 flex items-baseline justify-between rounded-xl bg-moed-indigo px-4 py-3 text-white shadow-lg lg:hidden">
-                {t.simulated}
-                <span className="text-xl font-bold tabular-nums">{format(simulatedStats.average)}</span>
-              </p>
+              <>
+                <p className="mb-4 text-night/75">{t.simulateHelp}</p>
+                {/* The averages scroll away while the student moves the sliders. */}
+                <p className="sticky top-2 z-10 mb-4 flex items-baseline justify-between rounded-full bg-night px-5 py-2 text-white shadow-lg">
+                  {t.simulated}
+                  <span className="text-2xl font-extrabold tabular-nums text-marker">{format(simulatedStats.average)}</span>
+                </p>
+              </>
             )}
 
-            <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-              {years.map(([name]) => (
-                <button
-                  key={name} type="button" onClick={() => setChosenYear(name)} aria-pressed={name === year}
-                  className={`btn shrink-0 ${name === year ? 'bg-violet-200 text-moed-indigo' : 'text-slate-600 hover:bg-violet-100'}`}
-                >
-                  <bdi>{name || t.other}</bdi>
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-6">
-              {semesters.map(([semester, list]) => (
+            <div key={year} className="space-y-8">
+              {semesters.map(([semester, list], group) => (
                 <section key={semester}>
-                  <h2 className="mb-2 flex items-baseline justify-between px-1 font-bold text-moed-indigo">
+                  <h2 className="mb-1 flex items-baseline justify-between border-b-2 border-night px-2 pb-1 text-xl font-bold sm:px-3">
                     {t.semesters[semester] ?? (semester || t.other)}
-                    <span className="text-sm font-medium text-slate-600">
+                    <span className="text-sm font-medium text-night/75">
                       {t.average} <span className="tabular-nums">{format(getStats(possible ? simulate(list, possible) : list).average)}</span>
                     </span>
                   </h2>
-                  <ul className="card divide-y divide-violet-100">
-                    {list.map((course) => (
+                  <ul className="divide-y divide-line">
+                    {list.map((course, i) => (
                       <CourseRow
-                        key={course.id} course={course} isSimulating={Boolean(possible)}
-                        simulatedGrade={possible?.[course.id] ?? ''}
-                        onSimulate={(value) => setPossible({ ...possible, [course.id]: value })}
+                        key={course.id} course={course} index={offsets[group] + i} isSimulating={Boolean(possible)}
+                        simulatedGrade={possible?.[course.id] ?? ''} onSimulate={(value) => simulateGrade(course.id, value)}
                         onEdit={() => setDialog(course)} onToggle={() => toggleCourse(course)}
                       />
                     ))}
@@ -201,16 +250,10 @@ export default function Dashboard() {
               ))}
             </div>
           </main>
+          <aside className="lg:sticky lg:top-6"><Goal stats={stats} target={target} onTarget={setTarget} /></aside>
         </div>
-      )}
-
-      {dialog === 'import' && <ImportDialog onImported={finishImport} onClose={() => setDialog(null)} />}
-      {dialog && dialog !== 'import' && (
-        <CourseForm
-          course={dialog === 'new' ? null : dialog} defaultYear={year}
-          onSave={saveCourse} onDelete={deleteCourse} onClose={() => setDialog(null)}
-        />
-      )}
+      </div>
+      {dialogs}
     </div>
   )
 }
